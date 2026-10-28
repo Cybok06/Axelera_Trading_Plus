@@ -10,6 +10,7 @@ from flask import (
 )
 from bson.objectid import ObjectId
 
+from services.payment_receipt_tracking import receipt_tracking
 from db import db
 import os
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -1387,6 +1388,8 @@ def customer_profile(customer_id):
     total_debt = sum(int(p.get("product", {}).get("total", 0)) for p in purchases)
 
     all_payments = list(payments_col.find({"customer_id": customer_object_id}))
+    for payment in all_payments:
+        payment.update(receipt_tracking(payment))
 
     def _classify_susu_withdraw(p):
         if p.get("payment_type") != "WITHDRAWAL":

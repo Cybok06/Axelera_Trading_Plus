@@ -54,6 +54,7 @@
           <th>Amount</th>
           <th>Method</th>
           <th>Note</th>
+          <th>Receipt</th>
         </tr>
       </thead>
       <tbody>
@@ -64,10 +65,11 @@
             <td>GHS {{ "{:,.2f}".format(payment.amount or 0) }}</td>
             <td>{{ payment.method or "N/A" }}</td>
             <td>{{ payment.note or "N/A" }}</td>
+            <td>{% include 'partials/payment_print_tracking.html' %}</td>
           </tr>
           {% endfor %}
         {% else %}
-          <tr><td colspan="4" class="text-muted">No SUSU payments recorded yet.</td></tr>
+          <tr><td colspan="5" class="text-muted">No SUSU payments recorded yet.</td></tr>
         {% endif %}
       </tbody>
     </table>

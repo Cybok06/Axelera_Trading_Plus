@@ -5,6 +5,7 @@ from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 from bson import ObjectId
 from db import db
+from services.payment_receipt_tracking import receipt_tracking
 import uuid
 import os
 from io import BytesIO
@@ -785,8 +786,11 @@ def customer_tab_payments(customer_id):
             "customer_id": customer_obj_id,
             "payment_type": {"$nin": ["WITHDRAWAL", "SUSU"]}
         },
-        {"amount": 1, "method": 1, "payment_type": 1, "note": 1, "date": 1}
+        {"amount": 1, "method": 1, "payment_type": 1, "note": 1, "date": 1, "payment_recorded_at": 1, "created_at": 1, "printed": 1, "printed_at": 1, "print_delay_seconds": 1, "payment_id": 1, "print_status": 1, "receipt_prints": 1}
     ).sort("date", -1).limit(300))
+
+    for payment in payments:
+        payment.update(receipt_tracking(payment))
 
     return render_template(
         "partials/customer_tabs/payments.html",
@@ -927,7 +931,7 @@ def customer_tab_susu(customer_id):
             "customer_id": customer_obj_id,
             "payment_type": "SUSU"
         },
-        {"amount": 1, "method": 1, "note": 1, "date": 1}
+        {"amount": 1, "method": 1, "note": 1, "date": 1, "payment_recorded_at": 1, "created_at": 1, "printed": 1, "printed_at": 1, "print_delay_seconds": 1, "payment_id": 1, "print_status": 1, "receipt_prints": 1}
     ).sort("date", -1).limit(300))
 
     withdrawals = list(payments_collection.find(
@@ -945,6 +949,9 @@ def customer_tab_susu(customer_id):
     susu_total = round(sum(_to_float(p.get("amount", 0)) for p in susu_payments), 2)
     susu_withdrawn = round(susu_withdraw_cash + susu_profit, 2)
     susu_left = round(susu_total - susu_withdrawn, 2)
+
+    for payment in susu_payments:
+        payment.update(receipt_tracking(payment))
 
     return render_template(
         "partials/customer_tabs/susu.html",

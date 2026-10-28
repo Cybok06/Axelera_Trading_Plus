@@ -75,6 +75,23 @@ def test_receipt_connect_print_once_cancel_and_partial_failure(printer_app, tmp_
             writes = page.evaluate('window.printerWrites')
             page.screenshot(path=str(tmp_path/'payment-receipt-mobile.png'), full_page=True)
             assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
+            # Printing one format must leave the other selectable and printable once.
+            assert page.locator('#paymentReceiptFormat').is_enabled()
+            page.locator('#paymentReceiptFormat').select_option('full')
+            assert page.locator('#receiptConnectAndPrint').is_visible()
+            page.locator('#receiptConnectAndPrint').click()
+            playwright.expect(page.locator('#receiptPrintState')).to_have_text('Receipt printed successfully')
+            record = db.payments.find_one({})
+            assert record['receipt_prints']['short']['printed'] is True
+            assert record['receipt_prints']['full']['printed'] is True
+            assert record['receipt_prints']['full']['printed_at'] >= record['receipt_prints']['short']['printed_at']
+            assert page.evaluate('window.printerWrites') > writes
+            writes = page.evaluate('window.printerWrites')
+            assert page.locator('#receiptPrintDetail').count() == 0
+            assert page.locator('#receiptPrintBytes').count() == 0
+            assert 'All receipt data sent.' not in page.locator('#receiptPrinterModal').inner_text()
+            page.locator('#paymentReceiptFormat').select_option('short')
+            assert page.locator('#receiptConnectAndPrint').is_hidden()
             page.locator('#receiptPrintDone').click()
             playwright.expect(page.locator('#receiptPrinterModal')).not_to_be_visible()
             page.evaluate('r=>window.PaymentPrinter.open(r)', receipt)

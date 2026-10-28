@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, has_request_context
 from flask_login import login_required, current_user
 from bson import ObjectId
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import requests
 import os
 import re
@@ -17,6 +17,7 @@ from db import db
 from services.activation_groups import get_accessible_agent_ids
 from services.printer_access import has_printer_access, payment_print_defaults, agent_branch
 from services.payment_printing import claim_print, finish_print
+from services.payment_receipt_tracking import FORMATS, receipt_payment_id, receipt_tracking
 from services.payment_account_routing import get_momo_payout_account, payout_snapshot
 
 load_dotenv()
@@ -125,6 +126,7 @@ def _finalize_momo_attempt(reference: str, paystack_data: dict):
         'status': 'confirmed',
     }
     payment_doc.update(payment_print_defaults(now_utc, claimed['recorded_by_agent_id']))
+    payment_doc['payment_id'] = receipt_payment_id(payment_doc)
     payout_account_id = claimed.get('payout_account_id')
     if payout_account_id:
         payment_doc.update({
@@ -190,7 +192,7 @@ def _payment_receipt(payment):
     amount = Decimal(str(payment['amount'])).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     amount_id = format(amount, 'f').rstrip('0').rstrip('.') if amount % 1 else str(int(amount))
     receipt = {
-        'payment_id': f"SM{date:%d%m%Y}{amount_id}",
+        'payment_id': receipt_payment_id(payment),
         'date': date.strftime('%d/%m/%Y'),
         'agent': agent.get('name') or agent.get('username') or str(agent_id or ''),
         'customer': customer.get('name') or 'Customer',
@@ -214,6 +216,8 @@ def _payment_receipt(payment):
             printer_enabled=bool(payment.get('printer_feature_enabled') and has_request_context()
                                  and current_user.is_authenticated and has_printer_access(current_user.id)),
             printed=bool(payment.get('printed')), print_status=payment.get('print_status', 'not_requested'),
+            receipt_prints=_json_safe(receipt_tracking(payment)['receipt_prints']),
+            legacy_print_locked=receipt_tracking(payment)['legacy_print_locked'],
             recorded_at=_json_safe(payment.get('payment_recorded_at')),
             printed_at=_json_safe(payment.get('printed_at')), print_delay_seconds=payment.get('print_delay_seconds'),
             branch=agent_branch(agent), customer_id=str(payment['customer_id']),
@@ -617,6 +621,7 @@ def add_payment():
         }
 
         payment_doc.update(payment_print_defaults(now_utc, current_user.id))
+        payment_doc['payment_id'] = receipt_payment_id(payment_doc)
 
         if not is_susu:
             payment_doc.update({
@@ -784,7 +789,9 @@ def add_payment():
 def pending_receipts():
     if not has_printer_access(current_user.id):
         return jsonify(ok=False, message='Printer access is required.'), 403
+    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
     rows = payments_collection.find({
+        'payment_recorded_at': {'$gte': day_start, '$lt': day_start + timedelta(days=1)},
         'recorded_by_agent_id': str(current_user.id), 'printer_feature_enabled': True,
         'printed': False,
     }).sort('payment_recorded_at', -1).limit(30)
@@ -802,25 +809,28 @@ def receipt_print_action(payment_id, action):
     if not ObjectId.is_valid(payment_id):
         return jsonify(ok=False, message='Invalid payment.'), 400
     oid = ObjectId(payment_id)
+    receipt_format = data.get('format', 'short')
+    if receipt_format not in FORMATS:
+        return jsonify(ok=False, message='Select a short or full receipt.'), 400
     if action == 'finish':
         # Completion remains allowed after access revocation for an existing claim.
         outcome = data.get('outcome')
         token = data.get('token')
         if outcome not in ('printed', 'uncertain') or not isinstance(token, str) or not token:
             return jsonify(ok=False, message='Invalid print result.'), 400
-        payment = finish_print(oid, current_user.id, token, outcome)
+        payment = finish_print(oid, current_user.id, token, outcome, receipt_format)
     else:
         if not has_printer_access(current_user.id):
             return jsonify(ok=False, message='Printer access is required.'), 403
         if action == 'claim':
-            payment = claim_print(oid, current_user.id)
+            payment = claim_print(oid, current_user.id, receipt_format)
         else:
             return jsonify(ok=False, message='Invalid print action.'), 400
     if not payment:
-        return jsonify(ok=False, message='Receipt is unavailable or already claimed. It will not be printed again.'), 409
+        return jsonify(ok=False, message='This receipt format is unavailable or already claimed. Each format can be printed once.'), 409
     payload = dict(ok=True, receipt=_payment_receipt(payment))
     if action == 'claim':
-        payload['token'] = payment['print_token']
+        payload['token'] = payment['receipt_prints'][receipt_format]['token']
     return jsonify(**payload)
 
 

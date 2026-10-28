@@ -24,6 +24,12 @@ type Customer = {
   imageUrl?: string; followUpCount?: number;
   occupation?: string;
 };
+const receiptTime = (value?: string) => {
+  if (!value) return "--";
+  const parsed = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value + "Z");
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("en-GH", { timeZone: "Africa/Accra" });
+};
+
 const CUSTOMER_FALLBACK_IMG = "https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/f1b8f81c-1aac-4580-6b1c-869ffafcb400/public";
 
 /* ─── Config ─────────────────────────────────────────────────────── */
@@ -818,9 +824,9 @@ export function CustomerProfile({ customer, onBack }: { customer: Customer; onBa
               ))}
             </div>
             <SectionCard title="Payment History" noPad>
-              <TableWrapper headers={["Payment ID","Amount","Payment For","Method","Date / Time","Status"]}>
-                {activityLoading && <tr><td colSpan={6} className="px-5 py-10 text-center text-sm" style={{ color: "#9CA3AF" }}>Loading payments...</td></tr>}
-                {!activityLoading && payments.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-sm" style={{ color: "#9CA3AF" }}>No payments recorded for this customer.</td></tr>}
+              <TableWrapper headers={["Payment ID","Amount","Payment For","Method","Date / Time","Status","Receipt"]}>
+                {activityLoading && <tr><td colSpan={7} className="px-5 py-10 text-center text-sm" style={{ color: "#9CA3AF" }}>Loading payments...</td></tr>}
+                {!activityLoading && payments.length === 0 && <tr><td colSpan={7} className="px-5 py-10 text-center text-sm" style={{ color: "#9CA3AF" }}>No payments recorded for this customer.</td></tr>}
                 {payments.map((p, i) => {
                   const pc = PAYMENT_STATUS[p.status] ?? { t: "#6B7280", bg: "#F9FAFB" };
                   return (
@@ -831,6 +837,24 @@ export function CustomerProfile({ customer, onBack }: { customer: Customer; onBa
                       <td className="px-5 py-4"><span style={{ fontSize: "0.8rem", color: "#374151" }}>{p.method}</span></td>
                       <td className="px-5 py-4"><span style={{ fontSize: "0.78rem", color: "#9CA3AF" }}>{p.date}{p.time ? `, ${p.time}` : ""}</span></td>
                       <td className="px-5 py-4">{pill(p.status, pc.t, pc.bg)}</td>
+                      <td className="px-5 py-4" style={{ fontSize: "0.75rem", minWidth: 245 }}>
+                        <strong style={{ color: p.printed ? "#16A34A" : "#6B7280" }}>Printed: {p.printed ? "Yes" : "No"}</strong>
+                        <div>Recorded: {receiptTime(p.payment_recorded_at)}</div>
+                        <div>Printed at: {receiptTime(p.printed_at)}</div>
+                        <div>Payment ID: {p.payment_id || "--"}</div>
+                        <div>Interval: {p.print_delay_seconds == null ? "--" : `${Number(p.print_delay_seconds).toFixed(1)} seconds`}</div>
+                        <details className="mt-1"><summary>Short / long receipts</summary>
+                          {(["short", "full"] as const).map(format => {
+                            const receipt = p.receipt_prints?.[format];
+                            return <div key={format} className="mt-2">
+                              <strong>{format === "short" ? "Short" : "Long"}: {receipt?.printed ? "Printed" : "Not printed"}</strong>
+                              <div>Printed at: {receiptTime(receipt?.printed_at)}</div>
+                              <div>Payment ID: {p.payment_id || "--"}</div>
+                              <div>Interval: {receipt?.print_delay_seconds == null ? "--" : `${Number(receipt.print_delay_seconds).toFixed(1)} seconds`}</div>
+                            </div>;
+                          })}
+                        </details>
+                      </td>
                     </Tr>
                   );
                 })}

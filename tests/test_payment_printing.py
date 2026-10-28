@@ -222,3 +222,102 @@ def test_receipt_urls_follow_deployment_mount(printer_app):
     config = json.loads(re.search(r'<script id="paymentPrinterConfig"[^>]*>(.*?)</script>', response.text).group(1))
     assert config['pendingUrl'] == '/crm/payment/payment-receipts/pending'
     assert config['actionUrl'] == '/crm/payment/payment-receipts/__PAYMENT_ID__/__ACTION__'
+
+
+def test_each_format_prints_once_with_independent_times(printer_app):
+    _, client, db, _, _, _, _ = printer_app
+    receipt = save_payment(printer_app)
+    short = action(client, receipt, 'claim', format='short').json
+    first = action(client, receipt, 'finish', format='short', token=short['token'], outcome='printed').json['receipt']
+    assert action(client, receipt, 'claim', format='short').status_code == 409
+    long = action(client, receipt, 'claim', format='full').json
+    assert action(client, receipt, 'finish', format='short', token=long['token'], outcome='printed').status_code == 409
+    second = action(client, receipt, 'finish', format='full', token=long['token'], outcome='printed').json['receipt']
+    assert second['receipt_prints']['short']['printed'] and second['receipt_prints']['full']['printed']
+    assert second['printed_at'] == first['printed_at']
+    assert second['receipt_prints']['full']['printed_at'] >= second['receipt_prints']['short']['printed_at']
+    assert action(client, receipt, 'claim', format='full').status_code == 409
+    assert action(client, receipt, 'claim', format='invalid').status_code == 400
+    assert 'token' not in str(second['receipt_prints'])
+    assert db.payments.find_one({})['payment_id'] == receipt['payment_id']
+
+
+def test_parallel_format_claims_and_uncertain_second_print(printer_app):
+    from concurrent.futures import ThreadPoolExecutor
+    _, client, db, ids, _, _, printing = printer_app
+    receipt = save_payment(printer_app)
+    def claim(name):
+        row = printing.claim_print(ObjectId(receipt['document_id']), ids['agent'], name)
+        return (name, row)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(claim, ['short', 'full'] * 8))
+    successes = {name: row for name, row in rows if row}
+    assert sum(row is not None for _, row in rows) == 2
+    short_token = successes['short']['receipt_prints']['short']['token']
+    long_token = successes['full']['receipt_prints']['full']['token']
+    short = action(client, receipt, 'finish', token=short_token, format='short', outcome='printed').json['receipt']
+    response = action(client, receipt, 'finish', token=long_token, format='full', outcome='uncertain')
+    assert response.json['receipt']['printed'] is True
+    assert response.json['receipt']['printed_at'] == short['printed_at']
+    assert response.json['receipt']['receipt_prints']['full']['printed'] is False
+    assert action(client, receipt, 'claim', format='full').status_code == 409
+
+
+def test_todays_unprinted_receipts_use_recorded_time_boundaries(printer_app):
+    from datetime import timezone
+    _, client, db, _, _, _, _ = printer_app
+    save_payment(printer_app)
+    sample = db.payments.find_one({})
+    db.payments.delete_many({})
+    start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    expected = []
+    for offset, printed in [(timedelta(milliseconds=-1), False), (timedelta(), False),
+                            (timedelta(days=1, milliseconds=-1), False), (timedelta(days=1), False),
+                            (timedelta(hours=1), True)]:
+        row = {**sample, '_id': ObjectId(), 'payment_recorded_at': start + offset, 'printed': printed}
+        db.payments.insert_one(row)
+        if timedelta() <= offset < timedelta(days=1) and not printed:
+            expected.append(str(row['_id']))
+    response = client.get('/payment/payment-receipts/pending')
+    assert response.status_code == 200
+    assert {r['document_id'] for r in response.json['receipts']} == set(expected)
+
+
+def test_legacy_printed_or_uncertain_receipts_are_not_unlocked(printer_app):
+    _, client, db, _, _, _, _ = printer_app
+    receipt = save_payment(printer_app)
+    db.payments.update_one({}, {'$unset': {'receipt_prints': ''}, '$set': {'printed': True, 'print_status': 'printed'}})
+    for name in ('short', 'full'):
+        assert action(client, receipt, 'claim', format=name).status_code == 409
+    db.payments.update_one({}, {'$set': {'printed': False, 'print_status': 'uncertain'}})
+    for name in ('short', 'full'):
+        assert action(client, receipt, 'claim', format=name).status_code == 409
+
+
+def test_profile_payment_tabs_show_receipt_fields_for_all_roles(printer_app):
+    from flask import Flask
+    _, client, db, _, customer, _, _ = printer_app
+    receipt = save_payment(printer_app)
+    claim = action(client, receipt, 'claim').json
+    action(client, receipt, 'finish', token=claim['token'], outcome='printed')
+    row = db.payments.find_one({})
+    db.payments.insert_one({**row, '_id': ObjectId(), 'payment_type': 'PRODUCT'})
+    fake_db = types.ModuleType('db'); fake_db.db = db
+    spec = importlib.util.spec_from_file_location('_receipt_profile_tabs', 'view.py')
+    view = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {'db': fake_db}):
+        spec.loader.exec_module(view)
+    app = Flask(__name__, template_folder=str(Path('templates').resolve()))
+    app.secret_key = 'receipt-tabs'
+    app.register_blueprint(view.view_bp)
+    tabs = app.test_client()
+    for role in ('agent', 'manager', 'executive'):
+        with tabs.session_transaction() as state:
+            state.clear(); state[role + '_id'] = str(ObjectId())
+        for name in ('payments', 'susu'):
+            response = tabs.get(f'/customer/{customer}/tab/{name}')
+            assert response.status_code == 200, response.text
+            assert 'Printed: Yes' in response.text
+            assert 'Printed at:' in response.text and 'Interval:' in response.text
+            assert receipt['payment_id'] in response.text
+            assert 'Short / long receipts' in response.text

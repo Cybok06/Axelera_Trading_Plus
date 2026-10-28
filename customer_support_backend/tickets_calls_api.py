@@ -17,6 +17,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 
 from db import db
 from services.support_record_audit import attribution
+from services.payment_receipt_tracking import receipt_tracking
 from services.manager_suite_scope import scoped_db
 
 db = scoped_db(db)
@@ -265,7 +266,15 @@ def _payment(doc):
     created = _dt(doc.get("created_at") or doc.get("timestamp") or doc.get("date"))
     raw_date = doc.get("date")
     date = created.strftime("%d %b %Y") if created else str(raw_date or "-")
+    tracking = receipt_tracking(doc)
+    for key in ("payment_recorded_at", "printed_at"):
+        if isinstance(tracking.get(key), datetime):
+            tracking[key] = tracking[key].isoformat() + "Z"
+    for record in tracking["receipt_prints"].values():
+        if isinstance(record.get("printed_at"), datetime):
+            record["printed_at"] = record["printed_at"].isoformat() + "Z"
     return {
+        **tracking,
         "id": doc.get("receipt_no") or doc.get("payment_no") or f"PAY-{str(doc.get('_id', ''))[-8:].upper()}",
         "amount": round(float(doc.get("amount") or 0), 2),
         "method": doc.get("method") or "Not specified",

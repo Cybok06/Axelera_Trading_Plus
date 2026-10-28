@@ -355,7 +355,7 @@ if(!configNode)return;
 const config=JSON.parse(configNode.textContent);
 const modal=new bootstrap.Modal(el('receiptPrinterModal'));
 let port=null,current=null,busy=false,claimed=false,pendingAck=null;
-const eligible=r=>r && !r.printed && ['pending','skipped','failed'].includes(r.print_status);
+const eligible=(r,format=state.receiptFormat)=>r && !r.legacy_print_locked && ['pending','skipped','failed'].includes(r.receipt_prints?.[format]?.status || (r.printed?'printed':r.print_status));
 const pendingAckKey='smartliving.receipt-ack:';
 const readableTime=value=>value?new Intl.DateTimeFormat('en-GH',{dateStyle:'medium',timeStyle:'medium',timeZone:'Africa/Accra'}).format(new Date(value.endsWith('Z')?value:value+'Z')):'?';
 function message(text){el('receiptConnectionPrompt').textContent=text;}
@@ -470,20 +470,20 @@ function progress(percent,text,written=0,total=0){
   el('receiptPrintFill').style.width=`${percent}%`;
   el('receiptPrintProgress').setAttribute('aria-valuenow',percent);
   el('paymentMiniReceipt').style.setProperty('--print-progress',percent/100);
-  el('receiptPrintBytes').textContent=total?`${written} / ${total} bytes`:'';
+
 }
 function controls(){
   el('receiptConnectAndPrint').hidden=!eligible(current)||claimed;
-  el('receiptPrintDone').hidden=eligible(current)&&!claimed;
+  el('receiptPrintDone').hidden=eligible(current)&&!claimed&&!current?.printed;
   el('receiptConnectAndPrint').disabled=busy;
   el('receiptPrintDone').disabled=busy;
-  el('paymentReceiptFormat').disabled=busy||claimed||!eligible(current);
+  el('paymentReceiptFormat').disabled=busy||Boolean(pendingAck);
 }
-async function finish(id,token,outcome){
+async function finish(id,token,outcome,format='short'){
   // Retry the acknowledgement only. Never resend receipt bytes.
   let last;
   for(let attempt=0;attempt<3;attempt++){
-    try{return await api(id,'finish',{token,outcome});}
+    try{return await api(id,'finish',{token,outcome,format});}
     catch(error){last=error;if(attempt<2)await delay(500);}
   }
   throw last;
@@ -493,6 +493,7 @@ async function print(choose=false){
   el('receiptPrintAnimation').classList.remove('error');
   busy=true;controls();let token=null,writer=null,allSent=false;
   const receipt=current;
+  const receiptFormat=state.receiptFormat;
   try{
     message('Connecting to printer…');
     await connect(choose);
@@ -500,10 +501,9 @@ async function print(choose=false){
     const bytes=await buildEscPosReceipt(converted(receipt),state.receiptFormat);
     // Acquire the writer before reserving the receipt. No bytes have been sent yet.
     writer=port.writable.getWriter();
-    const claim=await api(receipt.document_id,'claim');
+    const claim=await api(receipt.document_id,'claim',{format:receiptFormat});
     token=claim.token;claimed=true;controls();
     message('Printing your receipt. Please keep this page open.');
-    el('receiptPrintDetail').textContent='Sending receipt data to MP583';
     for(let offset=0;offset<bytes.length;offset+=256){
       const chunk=bytes.slice(offset,offset+256);
       await writer.write(chunk);
@@ -512,24 +512,24 @@ async function print(choose=false){
       if(written<bytes.length)await delay(12);
     }
     allSent=true;
-    const ack={id:receipt.document_id,token};
+    const ack={id:receipt.document_id,token,format:receiptFormat};
     pendingAck=ack;
-    try{localStorage.setItem(pendingAckKey+ack.id,JSON.stringify(ack));}catch(_){}
-    const result=await finish(receipt.document_id,token,'printed');
+    try{localStorage.setItem(pendingAckKey+ack.id+':'+ack.format,JSON.stringify(ack));}catch(_){}
+    const result=await finish(receipt.document_id,token,'printed',receiptFormat);
     current=result.receipt;
     pendingAck=null;
-    try{localStorage.removeItem(pendingAckKey+receipt.document_id);}catch(_){}
+    try{localStorage.removeItem(pendingAckKey+receipt.document_id+':'+receiptFormat);}catch(_){}
     message(`Receipt sent successfully. Recorded at ${readableTime(current.recorded_at)} · Printed at ${readableTime(current.printed_at)} · Delay ${Number(current.print_delay_seconds).toFixed(1)} seconds.`);
     progress(100,'Receipt printed successfully',bytes.length,bytes.length);
-    el('receiptPrintDetail').textContent='All receipt data sent. This receipt cannot be printed again.';
   }catch(error){
     if(token){
       current.print_status='uncertain';
-      if(!allSent){try{await finish(receipt.document_id,token,'uncertain');}catch(_){} }
+      current.receipt_prints[receiptFormat].status='uncertain';
+      if(!allSent){try{await finish(receipt.document_id,token,'uncertain',receiptFormat);}catch(_){} }
       message(allSent?'Receipt data was sent, but saving the print result failed. Reopen this page to retry saving the result. The receipt will not be sent again.':'Printing was interrupted. The payment is saved. This receipt is locked to prevent duplicate printing.');
       progress(0,allSent?'Print confirmation pending':'Print result uncertain');
     }else{
-      if(error.status===409||error.status===403){claimed=true;current.print_status='unavailable';}
+      if(error.status===409||error.status===403){claimed=true;current.receipt_prints[receiptFormat].status='unavailable';}
       message(error.name==='NotFoundError'?'Printer selection cancelled. Connect your printer to continue.':error.message);
       progress(0,'Receipt not sent');
     }
@@ -543,12 +543,13 @@ async function print(choose=false){
 }
 function open(receipt){
   if(busy||pendingAck)return;
+  if(!current||current.document_id!==receipt.document_id)state.receiptFormat='short';
   current=receipt;claimed=!eligible(receipt);
   el('receiptPrintAnimation').hidden=true;
   el('receiptPrintAnimation').classList.remove('error');
   el('receiptPrintDone').textContent='Done';
   preview();controls();
-  message(eligible(receipt)?'Payment saved. Connect your printer to print this receipt automatically.':`Receipt status: ${receipt.print_status}. Printing is locked to prevent a duplicate receipt.`);
+  message(eligible(receipt)?'Payment saved. Connect your printer to print this receipt automatically.':'This receipt format has already been printed or is unavailable. You can select the other format.');
   el('receiptConnectAndPrint').textContent=port?.writable?'Print receipt':'Connect & print';
   modal.show();
   if(eligible(receipt)&&port?.writable)print(false);
@@ -575,17 +576,23 @@ el('receiptPrintDone').addEventListener('click',async()=>{
   if(!pendingAck){modal.hide();return;}
   busy=true;controls();
   try{
-    const result=await finish(pendingAck.id,pendingAck.token,'printed');
-    try{localStorage.removeItem(pendingAckKey+pendingAck.id);}catch(_){}
+    const result=await finish(pendingAck.id,pendingAck.token,'printed',pendingAck.format||'short');
+    try{localStorage.removeItem(pendingAckKey+pendingAck.id+':'+(pendingAck.format||'short'));}catch(_){}
     pendingAck=null;current=result.receipt;
-    message('Print result saved. This receipt cannot be printed again.');
+    message('Print result saved.');
     progress(100,'Receipt printed successfully');
     el('receiptPrintDone').textContent='Done';
     await loadPending();
   }catch(error){message('Could not save print confirmation. Check your connection and try again.');}
   finally{busy=false;controls();}
 });
-el('paymentReceiptFormat').addEventListener('change',event=>{state.receiptFormat=event.target.value;preview();});
+el('paymentReceiptFormat').addEventListener('change',event=>{
+  state.receiptFormat=event.target.value;
+  claimed=!eligible(current);
+  preview();controls();
+  el('receiptPrintAnimation').hidden=true;
+  message(eligible(current)?'Ready to print this receipt format.':'This receipt format has already been printed or is unavailable.');
+});
 el('paymentPrinterConnect').addEventListener('click',async()=>{
   try{await connect(true);}catch(error){el('paymentPrinterStatus').textContent=error.name==='NotFoundError'?'Printer selection cancelled.':error.message;}
 });
@@ -599,7 +606,7 @@ async function init(){
   // Recover an acknowledgement after a reload, without printing again.
   try{
     const keys=Object.keys(localStorage).filter(key=>key.startsWith(pendingAckKey));
-    for(const key of keys){const ack=JSON.parse(localStorage.getItem(key));await finish(ack.id,ack.token,'printed');localStorage.removeItem(key);}
+    for(const key of keys){const ack=JSON.parse(localStorage.getItem(key));await finish(ack.id,ack.token,'printed',ack.format||'short');localStorage.removeItem(key);}
   }catch(_){el('paymentPrinterStatus').textContent='A print confirmation is pending. Keep this browser connected and refresh to retry.';}
   try{supported();const ports=await navigator.serial.getPorts();if(ports.length){port=ports[0];await connect(false);}}
   catch(error){el('paymentPrinterStatus').textContent=error.message;}

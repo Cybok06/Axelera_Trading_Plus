@@ -37,6 +37,9 @@ def payment_print_defaults(recorded_at, agent_id):
         'payment_recorded_at': recorded_at, 'print_delay_seconds': None,
         'printer_feature_enabled': enabled,
         'print_status': 'pending' if enabled else 'not_requested',
+        'receipt_prints': {name: {'status': 'pending', 'printed': False,
+                                'printed_at': None, 'print_delay_seconds': None}
+                           for name in ('short', 'full')},
     }
 
 

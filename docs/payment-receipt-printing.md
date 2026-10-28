@@ -21,18 +21,18 @@ New payment documents contain:
 | --- | --- |
 | `printed` | Boolean, initially false |
 | `payment_recorded_at` | Server UTC timestamp of payment creation |
-| `printed_at` | Server UTC timestamp of successful dispatch confirmation, otherwise null |
+| `printed_at` | First successful format confirmation timestamp in server UTC, otherwise null |
 | `print_delay_seconds` | Confirmation timestamp minus payment creation timestamp |
 | `print_status` | `not_requested`, `pending`, `printing`, `printed`, or `uncertain` |
 | `printer_feature_enabled` | Access snapshot when the payment was created |
 | `print_started_at` | Server timestamp when the dispatch was claimed |
-| `print_token` | Unpredictable claim token used to acknowledge that dispatch |
+| `payment_id` | Payment ID printed on the receipt and displayed below Printed at in histories |
+| `receipt_prints.short` / `receipt_prints.full` | Independent status, confirmation time, interval, and private claim token for each format |
 
-An atomic MongoDB update claims the payment before the first printer byte is sent.
-Only the recording agent can claim it, and simultaneous claims cannot both succeed.
-Successful and uncertain dispatches are never claimable again. Claims have no
-automatic expiry: closing a tab midway must not permit a second receipt.
-Cancelling printer selection leaves the payment saved and pending, with the receipt open for connection and retry. The Unprinted receipts list allows interrupted receipts to be opened later. Older records marked skipped by the previous version remain eligible for printing.
+An atomic MongoDB update claims each format before the first printer byte is sent.
+Only the recording agent can claim it. One short and one full receipt may be printed per payment; simultaneous claims for the same format cannot both succeed. The format selector stays enabled after printing so the other format can be selected and printed once.
+Successful and uncertain dispatches cannot be claimed again for that format. Claims have no automatic expiry.
+Cancelling printer selection leaves the payment saved and pending, with the receipt open for connection and retry. The Unprinted receipts list shows only payments recorded during the current Ghana calendar day (UTC midnight to midnight), with no successful format yet. Older records marked skipped by the previous version remain eligible for printing.
 
 The browser acknowledges completion after every write succeeds. Acknowledgement
 requests are idempotent and retried without resending printer bytes. If necessary,
@@ -42,11 +42,10 @@ allowed after access revocation so the payment audit can still be finalized.
 
 The printer prototype has no paper/output acknowledgement. `printed: true` means
 the complete receipt payload was written successfully, rather than proof of paper
-output. A connection error after claiming leaves `printed: false` and an uncertain
-or outstanding printing state, locked against another dispatch. A later successful
+output. A connection error locks that format as uncertain or outstanding. The aggregate `printed` flag remains true if the other format was successfully printed. A later successful
 acknowledgement records the server time at which that acknowledgement was received.
 
-Historical payments are not backfilled with invented print timestamps. History
+Historical payments are not backfilled with invented print timestamps. Payments printed by the earlier release without a stored format remain locked in both formats; the system cannot safely determine which copy has already been printed. History
 views distinguish them as older, untracked payments. Existing payment behavior
 remains available for agents without printer access.
 
@@ -63,3 +62,5 @@ modal transition, and mobile layout. A physical MP583 print remains a hardware
 acceptance check.
 
 Receipt URLs are generated with Flask `url_for`, including the production `/payment` blueprint prefix and any deployment mount. Non-JSON error responses are shown as service/session messages without attempting to parse HTML as JSON.
+
+The printer animation displays its percentage without transport details or byte counts. Product and SUSU profile tabs for agents, managers, and executives, plus the customer-support API and built React app, display receipt status, recorded time, first print time, payment ID, interval, and details for each format.
