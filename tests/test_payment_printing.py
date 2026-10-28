@@ -166,6 +166,62 @@ def test_executive_page_and_default_legacy_flow(printer_app):
     assert access.has_printer_access(ids['agent'])
 
 
+def test_printer_access_loads_agents_in_small_batches(printer_app):
+    _, client, db, ids, _, _, _ = printer_app
+    db.users.insert_many([
+        {'_id': ObjectId(), 'name': f'Agent {i:03}', 'username': f'agent{i:03}',
+         'role': 'agent', 'branch': 'Accra' if i % 2 else '', 'manager_id': ids['manager']}
+        for i in range(70)
+    ])
+    client.get('/_signin/executive')
+    with patch.object(db.users, 'find', wraps=db.users.find) as find_users, \
+         patch.object(db.users, 'distinct', wraps=db.users.distinct) as distinct_users, \
+         patch.object(db.printer_access, 'find', wraps=db.printer_access.find) as find_grants:
+        shell = client.get('/executive/printer-access')
+        assert shell.status_code == 200
+        assert distinct_users.call_count == find_grants.call_count == 0
+        assert not any(call.args and call.args[0] == {'role': 'agent'} for call in find_users.call_args_list)
+        assert b'Agent 000' not in shell.data
+        shell_reads = find_users.call_count
+
+        first = client.get('/executive/printer-access/agents').json
+        assert len(first['agents']) == 25 and first['next_cursor']
+        assert find_users.call_count - shell_reads <= 3 and find_grants.call_count == 1
+        assert distinct_users.call_count == 0
+        seen = {a['id'] for a in first['agents']}
+        cursor = first['next_cursor']
+        while cursor:
+            page = client.get('/executive/printer-access/agents?after=' + cursor).json
+            assert len(page['agents']) <= 25
+            assert seen.isdisjoint({a['id'] for a in page['agents']})
+            seen.update(a['id'] for a in page['agents'])
+            cursor = page['next_cursor']
+        assert len(seen) == 72
+        assert distinct_users.call_count == 0
+        branches = client.get('/executive/printer-access/branches').json
+        assert branches['branches'] == [{'name': 'Accra', 'enabled': False}]
+        assert distinct_users.call_count == 1
+
+    searched = client.get('/executive/printer-access/agents?q=Agent%2006').json
+    assert {a['name'] for a in searched['agents']} == {f'Agent {i:03}' for i in range(60, 70)}
+    filtered = client.get('/executive/printer-access/agents?branch=Accra').json
+    assert filtered['agents'] and all(a['branch'] == 'Accra' for a in filtered['agents'])
+    assert client.get('/executive/printer-access/agents?after=bad').status_code == 400
+
+
+def test_branch_filter_respects_agents_own_branch(printer_app):
+    _, client, db, ids, _, _, _ = printer_app
+    other = db.users.insert_one({'name': 'Other Branch', 'role': 'agent', 'branch': 'Kumasi',
+                                 'manager_id': ids['manager']}).inserted_id
+    inherited = db.users.insert_one({'name': 'Inherited Branch', 'role': 'agent',
+                                     'manager_id': ids['manager']}).inserted_id
+    client.get('/_signin/executive')
+    rows = client.get('/executive/printer-access/agents?branch=Accra').json['agents']
+    included = {row['id'] for row in rows}
+    assert str(inherited) in included
+    assert str(other) not in included
+
+
 def test_atomic_concurrent_claims(printer_app):
     from concurrent.futures import ThreadPoolExecutor
     _, _, _, ids, _, _, printing = printer_app

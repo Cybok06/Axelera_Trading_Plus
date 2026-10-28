@@ -786,10 +786,18 @@ def customer_tab_payments(customer_id):
             "customer_id": customer_obj_id,
             "payment_type": {"$nin": ["WITHDRAWAL", "SUSU"]}
         },
-        {"amount": 1, "method": 1, "payment_type": 1, "note": 1, "date": 1, "payment_recorded_at": 1, "created_at": 1, "printed": 1, "printed_at": 1, "print_delay_seconds": 1, "payment_id": 1, "print_status": 1, "receipt_prints": 1}
+        {"amount": 1, "product_name": 1, "product_index": 1, "method": 1, "payment_type": 1, "note": 1, "date": 1, "payment_recorded_at": 1, "created_at": 1, "printed": 1, "printed_at": 1, "print_delay_seconds": 1, "payment_id": 1, "print_status": 1, "receipt_prints": 1}
     ).sort("date", -1).limit(300))
 
+    # Older payments may store only the index of the customer's purchase.
+    product_names = {}
+    if any(not p.get('product_name') and p.get('product_index') is not None for p in payments):
+        customer = customers_collection.find_one({'_id': customer_obj_id}, {'purchases': 1}) or {}
+        product_names = {str(index): (purchase.get('product') or {}).get('name')
+                         for index, purchase in enumerate(customer.get('purchases') or [])}
     for payment in payments:
+        if not payment.get('product_name'):
+            payment['product_name'] = product_names.get(str(payment.get('product_index'))) or 'Not specified'
         payment.update(receipt_tracking(payment))
 
     return render_template(
