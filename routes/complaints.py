@@ -13,12 +13,13 @@ from urllib.parse import quote
 
 from db import db
 from services.activity_audit import audit_action
+from services.branding import SMS_SENDER_ID
 
 complaints_bp = Blueprint("complaints", __name__, url_prefix="/complaints")
 
 # === Config (replace with env vars in production) ===
 ARKESEL_API_KEY = "b3dheEVqUWNyeVBuUGxDVWFxZ0E"
-SMS_SENDER      = "SMARTLIVING"
+SMS_SENDER      = SMS_SENDER_ID
 SMS_FALLBACK    = "Call 0556064611 / 0509639836 / 0598948132"
 
 # === Collections ===
@@ -164,7 +165,7 @@ def _send_sms(msisdn: str, message: str) -> tuple[bool, str]:
             "https://sms.arkesel.com/sms/api?action=send-sms"
             f"&api_key={ARKESEL_API_KEY}"
             f"&to={msisdn}"
-            f"&from={SMS_SENDER}"
+            f"&from={quote(SMS_SENDER)}"
             f"&sms={quote(message)}"
         )
         resp = requests.get(url, timeout=12)

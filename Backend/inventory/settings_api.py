@@ -168,7 +168,7 @@ def _build_branches_warehouses_pdf(branches: list[dict], locations_map: dict[str
     )
 
     story = [
-        Paragraph("SmartLiving Inventory Branches & Warehouses", title_style),
+        Paragraph("AXELERA TRADING PLUS Inventory Branches & Warehouses", title_style),
         Paragraph(
             f"Generated on {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}<br/>Comprehensive branch and warehouse/location structure report.",
             subtitle_style,

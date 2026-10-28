@@ -52,18 +52,18 @@
     $('median_interval_seconds').textContent = duration(s.median_interval_seconds);
     $('late_prints').textContent = `${fmt.format(s.late_prints)} printed after 15 minutes`;
     chart('dailyChart','bar',data.daily.map(x=>x.date),[
-      {label:'Required',data:data.daily.map(x=>x.required),backgroundColor:'#7489b7'},
+      {label:'Required',data:data.daily.map(x=>x.required),backgroundColor:'#0866C6'},
       {label:'Printed',data:data.daily.map(x=>x.printed),backgroundColor:'#23a075'},
       {label:'Missed',data:data.daily.map(x=>x.missed),backgroundColor:'#e56a68'}]);
     const states = data.status_breakdown;
     chart('statusChart','doughnut',['Printed','Waiting','Missed','Uncertain'],[
-      {data:[states.printed,states.waiting,states.missed,states.uncertain],backgroundColor:['#23a075','#6d9ee9','#e56a68','#eab75b']}]);
+      {data:[states.printed,states.waiting,states.missed,states.uncertain],backgroundColor:['#23a075','#0866C6','#e56a68','#FF7900']}]);
     chart('branchChart','bar',data.branches.map(x=>x.branch),[
-      {label:'Required',data:data.branches.map(x=>x.required),backgroundColor:'#7489b7'},
+      {label:'Required',data:data.branches.map(x=>x.required),backgroundColor:'#0866C6'},
       {label:'Printed',data:data.branches.map(x=>x.printed),backgroundColor:'#23a075'}],
       {indexAxis:'y'});
     const buckets = data.interval_buckets;
-    chart('intervalChart','bar',Object.keys(buckets),[{label:'Payments',data:Object.values(buckets),backgroundColor:'#557dd2'}],
+    chart('intervalChart','bar',Object.keys(buckets),[{label:'Payments',data:Object.values(buckets),backgroundColor:'#0866C6'}],
       {plugins:{legend:{display:false}}});
     const tbody = $('paymentRows'); tbody.replaceChildren();
     for (const p of data.payments) {

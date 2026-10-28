@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import time
@@ -57,7 +58,7 @@ API_KEY_SCOPES = [
 DEFAULT_RATE_LIMIT_PER_MINUTE = 120
 DEFAULT_DB_TIMEOUT_MS = 12000
 MAX_LIMIT = 100
-PUBLISHED_EXTERNAL_BASE_URL = "https://smartliving-u2rf.onrender.com/external-api/v1"
+PUBLISHED_EXTERNAL_BASE_URL = os.environ.get("AXELERA_EXTERNAL_API_BASE_URL") or "https://smartliving-u2rf.onrender.com/external-api/v1"
 
 API_ENDPOINT_DOCS = [
     {"scope": "closed_customers", "path": "/closed-customers", "date_field": "status_updated_at", "response_fields": "Full matching customer document plus api_key_prefix", "description": "Customers whose account or purchase is closed."},
@@ -544,7 +545,7 @@ def _export_docs_pdf(user_name: str, api_key: str) -> BytesIO:
     styles.add(ParagraphStyle(name="DocMonoX", parent=styles["BodyText"], fontName="Courier", fontSize=9, leading=12, textColor=colors.HexColor("#0f172a")))
 
     story = [
-        Paragraph("SmartLiving External API Documentation", styles["DocTitleX"]),
+        Paragraph("AXELERA TRADING PLUS External API Documentation", styles["DocTitleX"]),
         Spacer(1, 6 * mm),
         Paragraph("Issued integration guide for external client access.", styles["DocBodyX"]),
         Spacer(1, 8 * mm),

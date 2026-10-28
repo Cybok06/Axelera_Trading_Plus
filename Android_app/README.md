@@ -1,8 +1,8 @@
-# SmartLiving Call Sync V1
+# AXELERA Call Sync V1
 
 ## Architecture
 
-This is a small Kivy Android utility, not a replacement for the SmartLiving web application. `call_logs.py` reads Android's native call log through Pyjnius, `storage.py` keeps a persistent SQLite retry queue, `api.py` uploads batches, and `main.py` provides the manual Sync Now screen.
+This is a small Kivy Android utility for the AXELERA TRADING PLUS web application. `call_logs.py` reads Android's native call log through Pyjnius, `storage.py` keeps a persistent SQLite retry queue, `api.py` uploads batches, and `main.py` provides the manual Sync Now screen.
 
 The Flask endpoint stores imported records in the existing `customer_support_calls` collection. Imported calls appear in the normal Calls Management page and require a support officer to complete business information.
 
@@ -70,7 +70,7 @@ Store the raw token only in the Android app's private `sync_config.json`:
 {"device_id":"support-phone-01","sync_token":"<raw-token>","api_base_url":"https://smartliving-u2rf.onrender.com"}
 ```
 
-For development, the same values can be supplied as `SMARTLIVING_DEVICE_ID`, `SMARTLIVING_SYNC_TOKEN`, and `SMARTLIVING_API_BASE_URL`. Never commit the token or `sync_config.json`.
+For development, the same values can be supplied as `AXELERA_DEVICE_ID`, `AXELERA_SYNC_TOKEN`, and `AXELERA_API_BASE_URL`. The previous `SMARTLIVING_*` variable names remain supported. Never commit the token or `sync_config.json`.
 
 ## Customer matching and duplicates
 
@@ -116,7 +116,7 @@ Confirm the directory shown by `adb shell run-as com.smartliving.smartlivingcall
 
 After the required first launch, token provisioning, and runtime permission approval, the app starts a sticky foreground python-for-android service. The service polls every 30 seconds, immediately uploads queued records when the API becomes reachable, and is restarted by a `BOOT_COMPLETED` receiver after the phone boots. A persistent Android notification is expected for the foreground service.
 
-Android does not permit an app to grant itself call-log permission or initialize protected configuration before its first launch. Some manufacturers also terminate foreground services under aggressive battery management. On each company device, set SmartLiving Call Sync battery usage to **Unrestricted**, allow background activity/data, and do not place it in sleeping-app lists.
+Android does not permit an app to grant itself call-log permission or initialize protected configuration before its first launch. Some manufacturers also terminate foreground services under aggressive battery management. On each company device, set AXELERA Call Sync battery usage to **Unrestricted**, allow background activity/data, and do not place it in sleeping-app lists.
 
 ## Current limitations and next steps
 

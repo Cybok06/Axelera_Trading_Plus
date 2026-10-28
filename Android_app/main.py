@@ -15,7 +15,7 @@ class CallSyncView(BoxLayout):
     def __init__(self, app, **kwargs):
         super().__init__(orientation="vertical", padding=dp(24), spacing=dp(14), **kwargs)
         self.app = app
-        self.title = Label(text="SmartLiving Call Sync", font_size="24sp", bold=True)
+        self.title = Label(text="AXELERA Call Sync", font_size="24sp", bold=True)
         self.connection = Label(text="Connection: Not checked")
         self.permission = Label(text="Call Log Permission: Checking")
         self.last_sync = Label(text="Last Sync: Never")
@@ -32,7 +32,7 @@ class CallSyncView(BoxLayout):
         self.pending.text = f"Pending Calls: {self.app.storage.pending_count()}"
 
 
-class SmartLivingCallSyncApp(App):
+class AxeleraCallSyncApp(App):
     def build(self):
         data_dir = Path(self.user_data_dir); data_dir.mkdir(parents=True, exist_ok=True)
         self.worker = SyncWorker(data_dir)
@@ -81,4 +81,4 @@ class SmartLivingCallSyncApp(App):
 
 
 if __name__ == "__main__":
-    SmartLivingCallSyncApp().run()
+    AxeleraCallSyncApp().run()

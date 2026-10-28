@@ -11,12 +11,12 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
-  <link rel="icon" href="https://res.cloudinary.com/dljpgzbto/image/upload/v1743993646/company-logo_dksb23.jpg" type="image/png" />
+  <link rel="icon" href="{{ url_for('static', filename='login/logo.png') }}" type="image/png" />
 
   <style>
     :root{
       --ink:#0f172a; --muted:#64748b; --line:#e5e7eb;
-      --primary:#0d6efd; --primary-100:#e7f1ff;
+      --primary:#0866C6; --primary-100:#e7f1ff;
       --card:#ffffff; --bg:#f7fafc;
     }
     body{
@@ -61,7 +61,7 @@
     .po-toggle[aria-expanded="true"] i{transform:rotate(90deg)}
     .po-details td{background:#f8fafc;padding:1rem}
     .status-draft{background:#e2e8f0;color:#334155}
-    .status-approved{background:#dbeafe;color:#1d4ed8}
+    .status-approved{background:#dbeafe;color:#092B57}
     .status-sent{background:#ede9fe;color:#6d28d9}
     .status-partial{background:#fef3c7;color:#92400e}
     .status-completed{background:#dcfce7;color:#166534}

@@ -1,5 +1,5 @@
 [app]
-title = SmartLiving Call Sync
+title = AXELERA Call Sync
 package.name = smartlivingcallsync
 package.domain = com.smartliving
 source.dir = .

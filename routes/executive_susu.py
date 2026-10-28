@@ -815,7 +815,7 @@ def _susu_pdf_footer(canvas, doc, reference: str):
     canvas.line(15 * mm, 12 * mm, width - 15 * mm, 12 * mm)
     canvas.setFillColor(colors.HexColor("#667085"))
     canvas.setFont("Helvetica", 7.5)
-    canvas.drawString(15 * mm, 7.5 * mm, f"Confidential - Smart Living | {reference}")
+    canvas.drawString(15 * mm, 7.5 * mm, f"Confidential - AXELERA TRADING PLUS | {reference}")
     canvas.drawRightString(width - 15 * mm, 7.5 * mm, f"Page {doc.page}")
     canvas.restoreState()
 
@@ -841,7 +841,7 @@ def executive_susu_report_pdf():
     doc = SimpleDocTemplate(
         buffer, pagesize=landscape(A4),
         leftMargin=15 * mm, rightMargin=15 * mm, topMargin=13 * mm, bottomMargin=18 * mm,
-        title=f"SUSU Report - {scope['label']}", author="Smart Living",
+        title=f"SUSU Report - {scope['label']}", author="AXELERA TRADING PLUS",
     )
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -856,7 +856,7 @@ def executive_susu_report_pdf():
         name="SusuCell", parent=styles["BodyText"], fontSize=7.2, leading=8.5,
     ))
     story = [
-        Paragraph("SMART LIVING", styles["Heading3"]),
+        Paragraph("AXELERA TRADING PLUS", styles["Heading3"]),
         Paragraph("SUSU Withdrawal and Customer Report", styles["SusuTitle"]),
         Spacer(1, 3 * mm),
     ]

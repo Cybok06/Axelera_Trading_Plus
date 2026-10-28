@@ -19,6 +19,7 @@ from services.printer_access import has_printer_access, payment_print_defaults, 
 from services.payment_printing import claim_print, finish_print
 from services.payment_receipt_tracking import FORMATS, receipt_payment_id, receipt_tracking
 from services.payment_account_routing import get_momo_payout_account, payout_snapshot
+from services.branding import COMPANY_NAME, SMS_SENDER_ID
 
 load_dotenv()
 
@@ -68,7 +69,9 @@ def _normalize_momo_phone(raw: str) -> str | None:
 
 
 def _paystack_email_for_phone(phone: str) -> str:
-    return f"{phone}+smartliving@gmail.com"
+    # Keep the current Paystack contact until a new company address is supplied.
+    contact = os.environ.get('AXELERA_PAYSTACK_EMAIL') or 'smartliving@gmail.com'
+    return f"{phone}+{contact}"
 
 
 def _paystack_data_matches_attempt(data: dict, attempt: dict) -> bool:
@@ -549,6 +552,9 @@ def add_payment():
                             'provider': momo_provider,
                         },
                         'metadata': {
+                            'axelera_customer_id': str(cust_oid),
+                            'axelera_agent_id': owner_agent_id,
+                            # Keep legacy keys for existing Paystack consumers.
                             'smartliving_customer_id': str(cust_oid),
                             'smartliving_agent_id': owner_agent_id,
                             'payment_type': 'SUSU' if is_susu else 'PRODUCT',
@@ -697,7 +703,7 @@ def add_payment():
                         )
                         message = (
                             f"Dear {first_name}, we received GHS {amount:.2f} for your SUSU savings. "
-                            f"Total saved: GHS {total_paid:.2f}. Keep saving with Smart Living!"
+                            f"Total saved: GHS {total_paid:.2f}. Keep saving with {COMPANY_NAME}!"
                         )
                     else:
                         all_payments = list(payments_collection.find({
@@ -715,7 +721,7 @@ def add_payment():
                         f"https://sms.arkesel.com/sms/api?action=send-sms"
                         f"&api_key={ARKESEL_API_KEY}"
                         f"&to={phone}"
-                        f"&from=SMARTLIVING"
+                        f"&from={quote(SMS_SENDER_ID)}"
                         f"&sms={quote(message)}"
                     )
 

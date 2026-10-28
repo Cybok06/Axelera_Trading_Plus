@@ -1,7 +1,7 @@
 import requests
 
 
-class SmartLivingAPI:
+class AxeleraAPI:
     def __init__(self, base_url, token, timeout=30):
         self.base_url = base_url.rstrip("/")
         self.token = token
@@ -21,7 +21,7 @@ class SmartLivingAPI:
         except ValueError as exc:
             raise RuntimeError(f"Server returned HTTP {response.status_code} without JSON.") from exc
         if response.status_code >= 500:
-            raise RuntimeError(body.get("error") or "SmartLiving is temporarily unavailable.")
+            raise RuntimeError(body.get("error") or "AXELERA TRADING PLUS is temporarily unavailable.")
         if response.status_code in (401, 403):
             raise PermissionError(body.get("error") or "Device authorization failed.")
         return body

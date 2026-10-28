@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <title>{{ customer.name }} - Profile</title>
+    <title>{{ customer.name }} - Profile | AXELERA TRADING PLUS</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-     <link rel="icon" href="https://res.cloudinary.com/dljpgzbto/image/upload/v1743993646/company-logo_dksb23.jpg" type="image/png"/>
+     <link rel="icon" href="{{ url_for('static', filename='login/logo.png') }}" type="image/png"/>
 
     <style>
          :root {
@@ -344,6 +344,18 @@
     </style>
 </head>
 <body>
+    {% include 'executive_sidebar.html' %}
+    <style>
+      body.axelera-executive { padding: 20px 20px 20px 270px; }
+      body.axelera-executive .navbar,
+      body.axelera-executive .profile-container { background: #fff; border-color: #dce7f4; }
+      body.axelera-executive .navbar button,
+      body.axelera-executive .scroll-top { background: #0866C6; }
+      body.axelera-executive .profile-img { border-color: #0866C6; }
+      body.axelera-executive .info h2,
+      body.axelera-executive .section h3 { color: #092B57; }
+      @media (max-width: 768px) { body.axelera-executive { padding: 70px 16px 20px; } }
+    </style>
     <div class="navbar">
     <button onclick="toggleDarkMode()">🌓</button>
 </div>

@@ -1,4 +1,4 @@
-# api_smartliving.py
+# Legacy module path retained for existing imports; public service is AXELERA.
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
 from datetime import datetime
@@ -15,13 +15,13 @@ payments_col    = db["payments"]
 sales_close_col = db["sales_close"]
 
 # --- simple API key protection (for ChatGPT Actions / backend calls) ---
-API_KEY = os.environ.get("SMARTLIVING_API_KEY", "sliving_4yH7G9pQz@2025")
+API_KEY = os.environ.get("AXELERA_API_KEY") or os.environ.get("SMARTLIVING_API_KEY", "sliving_4yH7G9pQz@2025")
 
 
 def _require_api_key():
     """
     Basic header check.
-    Send:  X-API-Key: <SMARTLIVING_API_KEY>
+    Send: X-API-Key: <AXELERA_API_KEY> (legacy SMARTLIVING_API_KEY also works)
     """
     sent = request.headers.get("X-API-Key")
     if not sent or sent != API_KEY:
@@ -43,7 +43,7 @@ def _safe_object_id(raw):
 def api_health():
     return jsonify({
         "ok": True,
-        "service": "SmartLiving API",
+        "service": "AXELERA TRADING PLUS API",
         "time_utc": datetime.utcnow().isoformat() + "Z"
     })
     

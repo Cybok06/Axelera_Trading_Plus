@@ -153,7 +153,7 @@ class DeepSeekClient:
     def test_connection(self) -> tuple[int, str]:
         payload = self._request(
             [
-                {"role": "system", "content": "You are Smart Living Executive AI Assistant."},
+                {"role": "system", "content": "You are the AXELERA TRADING PLUS Executive AI Assistant."},
                 {"role": "user", "content": "Say OK"},
             ],
             temperature=0.3,

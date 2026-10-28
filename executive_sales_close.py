@@ -1059,7 +1059,7 @@ def _pdf_header_footer(canvas, doc, report_reference: str):
     canvas.line(15 * mm, 12 * mm, width - 15 * mm, 12 * mm)
     canvas.setFillColor(colors.HexColor("#667085"))
     canvas.setFont("Helvetica", 7.5)
-    canvas.drawString(15 * mm, 7.5 * mm, f"Confidential - Smart Living | {report_reference}")
+    canvas.drawString(15 * mm, 7.5 * mm, f"Confidential - AXELERA TRADING PLUS | {report_reference}")
     canvas.drawRightString(
         width - 15 * mm,
         7.5 * mm,
@@ -1099,7 +1099,7 @@ def manager_withdrawal_report_pdf(manager_id: str):
         topMargin=14 * mm,
         bottomMargin=18 * mm,
         title=f"Manager Withdrawal Report - {manager_doc.get('name', 'Manager')}",
-        author="Smart Living",
+        author="AXELERA TRADING PLUS",
     )
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -1124,7 +1124,7 @@ def manager_withdrawal_report_pdf(manager_id: str):
     ))
 
     story = [
-        Paragraph("SMART LIVING", styles["Heading3"]),
+        Paragraph("AXELERA TRADING PLUS", styles["Heading3"]),
         Paragraph("Manager Executive Withdrawal Report", styles["ReportTitle"]),
         Paragraph(
             "A consolidated record of withdrawals performed by Executives from the Manager's sales-close account.",

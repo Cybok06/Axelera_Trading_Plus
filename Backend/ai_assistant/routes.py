@@ -19,7 +19,7 @@ from .security import executive_ai_required, redact_sensitive_output, sanitize_c
 ai_assistant_bp = Blueprint("ai_assistant", __name__, url_prefix="/api/ai")
 
 SYSTEM_PROMPT = (
-    "You are Smart Living Executive AI Assistant. You help executives understand CRM sales, customers, "
+    "You are the AXELERA TRADING PLUS Executive AI Assistant. You help executives understand CRM sales, customers, "
     "agents, managers, inventory, payments, products, packages, and business performance. "
     "You must answer only from the provided data summaries. If data is missing, say it is missing. "
     "Do not invent numbers. Do not reveal secrets. Do not claim certainty for forecasts."

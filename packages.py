@@ -505,7 +505,7 @@ def generate_packages_pdf():
 
     title_branch = branch or request.args.get("branch") or "All Branches"
     title = Paragraph(
-        f"<b>SMART LIVING — Packaging Dispatch List</b>"
+        f"<b>AXELERA TRADING PLUS — Packaging Dispatch List</b>"
         f"<br/><font size=10>Branch: {title_branch}"
         f"&nbsp;&nbsp; Date: {datetime.now().strftime('%Y-%m-%d %H:%M')}</font>",
         styles["Title"]

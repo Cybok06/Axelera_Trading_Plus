@@ -1,0 +1,127 @@
+/* Shared AXELERA TRADING PLUS theme for pages using the executive sidebar. */
+body.axelera-executive {
+  --ax-navy: #092B57;
+  --ax-blue: #0866C6;
+  --ax-orange: #FF7900;
+  --ax-selected: #EAF3FF;
+  --ax-page: #F7F9FC;
+  --ax-slate: #344054;
+  --bs-primary: #0866C6;
+  --bs-primary-rgb: 8, 102, 198;
+  --bs-body-bg: #F7F9FC;
+  --bs-body-color: #344054;
+  --bs-link-color: #0866C6;
+  --bs-link-hover-color: #092B57;
+  background: var(--ax-page) !important;
+  color: var(--ax-slate);
+}
+body.axelera-executive .text-primary { color: var(--ax-blue) !important; }
+body.axelera-executive .bg-primary { background-color: var(--ax-blue) !important; }
+body.axelera-executive .border-primary { border-color: var(--ax-blue) !important; }
+body.axelera-executive .btn-primary {
+  --bs-btn-bg: #0866C6; --bs-btn-border-color: #0866C6;
+  --bs-btn-hover-bg: #092B57; --bs-btn-hover-border-color: #092B57;
+  --bs-btn-active-bg: #092B57; --bs-btn-active-border-color: #092B57;
+  --bs-btn-disabled-bg: #0866C6; --bs-btn-disabled-border-color: #0866C6;
+}
+body.axelera-executive .btn-outline-primary {
+  --bs-btn-color: #0866C6; --bs-btn-border-color: #0866C6;
+  --bs-btn-hover-bg: #0866C6; --bs-btn-hover-border-color: #0866C6;
+  --bs-btn-active-bg: #092B57; --bs-btn-active-border-color: #092B57;
+}
+body.axelera-executive .btn-warning {
+  --bs-btn-bg: #FF7900; --bs-btn-border-color: #FF7900;
+  --bs-btn-hover-bg: #e56d00; --bs-btn-hover-border-color: #e56d00;
+  --bs-btn-color: #092B57;
+}
+body.axelera-executive .form-control:focus,
+body.axelera-executive .form-select:focus {
+  border-color: var(--ax-blue);
+  box-shadow: 0 0 0 .25rem rgba(8, 102, 198, .16);
+}
+body.axelera-executive .form-check-input:checked { background-color: var(--ax-blue); border-color: var(--ax-blue); }
+body.axelera-executive .nav-pills .nav-link.active,
+body.axelera-executive .nav-tabs .nav-link.active,
+body.axelera-executive .page-item.active .page-link { background: var(--ax-selected); border-color: var(--ax-selected); color: var(--ax-navy); }
+body.axelera-executive .card,
+body.axelera-executive .metric-card,
+body.axelera-executive .chart-card,
+body.axelera-executive .kpi-card,
+body.axelera-executive .leaderboard-card { border-color: #dce7f4; }
+body.axelera-executive .table { --bs-table-color: #344054; --bs-table-bg: transparent; }
+body.axelera-executive .table thead,
+body.axelera-executive .table-light { --bs-table-bg: #EAF3FF; color: #092B57; }
+body.axelera-executive .page-header-title,
+body.axelera-executive .metric-card h2,
+body.axelera-executive .kpi-value,
+body.axelera-executive .cc-mini .value,
+body.axelera-executive .insight-card .value { color: var(--ax-navy); }
+body.axelera-executive .metric-card h4 i,
+body.axelera-executive .chart-card h4 i,
+body.axelera-executive .earned-card h5 { color: var(--ax-blue); }
+body.axelera-executive .kpi-icon { background: var(--ax-selected); color: var(--ax-blue); }
+body.axelera-executive .range-badge { background: var(--ax-selected); color: var(--ax-navy); }
+body.axelera-executive .filter-pill.active { background: var(--ax-blue); border-color: var(--ax-blue); color: #fff; }
+body.axelera-executive .cc-mini { background: var(--ax-selected); }
+
+/* Fixed navigation: strong contrast, clear selection, compact wordmark. */
+body.axelera-executive .sidebar {
+  background: #092B57; color: #fff;
+  border-right: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 8px 0 32px rgba(9, 43, 87, .16);
+}
+body.axelera-executive .sidebar-header {
+  min-height: 92px; justify-content: center;
+  padding: 12px 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+}
+body.axelera-executive .sidebar-header img {
+  display: block; width: 192px; height: auto; max-height: 64px;
+  padding: 8px 12px; object-fit: contain;
+  border-radius: 11px; background: #fff;
+}
+body.axelera-executive .nav-section {
+  color: #a9c7ea; font-size: .7rem; font-weight: 800;
+  letter-spacing: .11em; margin-top: 1.2rem;
+}
+body.axelera-executive .sidebar a,
+body.axelera-executive .sidebar #suiteToggleLink {
+  color: #ecf4ff !important;
+  border-radius: 9px;
+  line-height: 1.3;
+}
+body.axelera-executive .sidebar a i { color: #8dc5ff; }
+body.axelera-executive .sidebar a:hover,
+body.axelera-executive .sidebar #suiteToggleLink:hover {
+  background: rgba(234, 243, 255, .13);
+  color: #fff !important;
+}
+body.axelera-executive .sidebar a.text-primary,
+body.axelera-executive .sidebar a.fw-bold {
+  background: #EAF3FF; color: #092B57 !important;
+  box-shadow: inset 3px 0 #FF7900;
+}
+body.axelera-executive .sidebar a.text-primary i,
+body.axelera-executive .sidebar a.fw-bold i { color: #0866C6; }
+body.axelera-executive .sidebar .suite-caret { color: #8dc5ff; }
+body.axelera-executive .sidebar .suite-menu { border-left-color: rgba(234, 243, 255, .25); }
+body.axelera-executive .sidebar .soft-badge,
+body.axelera-executive .sidebar .badge-new,
+body.axelera-executive .sidebar .badge-stock,
+body.axelera-executive .sidebar .feature-new-badge {
+  background: #FF7900 !important; color: #092B57 !important;
+  border-color: #FF7900 !important;
+}
+body.axelera-executive .sidebar .soft-badge-yellow { border-color: #FF7900; }
+body.axelera-executive .sidebar-body::-webkit-scrollbar-thumb { background: #47739d; }
+body.axelera-executive .sidebar-toggle { background: #FF7900; color: #092B57; box-shadow: 0 4px 16px rgba(9, 43, 87, .18); }
+body.axelera-executive .sidebar-toggle:hover { background: #e56d00; }
+body.axelera-executive .sidebar .accounting-link { background: #0866C6 !important; color: #fff !important; }
+body.axelera-executive .sidebar .accounting-link i { color: #fff !important; }
+body.axelera-executive .sidebar .sidebar-role-switcher-btn {
+  background: #0866C6; border-color: rgba(234, 243, 255, .35);
+}
+@media (max-width: 768px) {
+  body.axelera-executive .sidebar { width: 250px; }
+  body.axelera-executive.sidebar-open .sidebar-toggle { left: 260px; }
+}

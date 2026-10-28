@@ -8,7 +8,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    body { background:#f6f8fb; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    body { background:#F7F9FC; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
     .page-shell { margin-left:260px; padding:20px; }
     @media (max-width: 991px) { .page-shell { margin-left:0; padding-top:72px; } }
     .page-card { background:#fff; border:1px solid rgba(226,232,240,.95); border-radius:16px; box-shadow:0 10px 28px rgba(15,23,42,.05); }
@@ -25,7 +25,7 @@
     .risk-danger { color:#b91c1c; }
     .risk-warning { color:#b45309; }
     .risk-success { color:#047857; }
-    .risk-info { color:#1d4ed8; }
+    .risk-info { color:#092B57; }
     .chart-wrap { height:320px; }
     .chart-panel { position:relative; min-height:320px; }
     @media (max-width: 991px) { .chart-panel { min-height:280px; } }
@@ -539,7 +539,7 @@
       const fullValues = (summary.trend || []).map(item => safeNumber(item.fully_paid));
       if (trendChart) trendChart.destroy();
       trendChart = renderLineChart('trendChart', 'trendState', trendLabels, [
-        { label: 'Partially paid undelivered', data: partialValues, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.15)', fill: true, tension: .25 },
+        { label: 'Partially paid undelivered', data: partialValues, borderColor: '#0866C6', backgroundColor: 'rgba(37,99,235,.15)', fill: true, tension: .25 },
         { label: 'Fully paid awaiting delivery', data: fullValues, borderColor: '#d97706', backgroundColor: 'rgba(217,119,6,.12)', fill: true, tension: .25 },
       ], loadSummary);
 

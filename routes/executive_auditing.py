@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, Tuple, Optional, List
 from io import BytesIO
 import os
+from pathlib import Path
 import threading
 import uuid
 
@@ -36,8 +37,8 @@ archived_customers_col = db["Archived_customers"]
 packages_col = db["packages"]
 card_closures_col = db["card_closures"]
 
-LOGO_URL = "https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/10283f28-b9a0-4100-b254-19a854386800/public"
-COMPANY_NAME = "SMARTLIVING"
+LOGO_PATH = Path(__file__).resolve().parents[1] / "images" / "logo.png"
+COMPANY_NAME = "AXELERA TRADING PLUS"
 
 JOB_LOCK = threading.Lock()
 JOBS: Dict[str, Dict[str, Any]] = {}
@@ -566,9 +567,7 @@ def _build_pdf_to_path(
     progress_cb(20)
     logo_img = None
     try:
-        logo_resp = requests.get(LOGO_URL, timeout=8)
-        logo_resp.raise_for_status()
-        logo_img = Image(BytesIO(logo_resp.content), width=1.0 * inch, height=1.0 * inch)
+        logo_img = Image(str(LOGO_PATH), width=1.1 * inch, height=0.69 * inch)
     except Exception:
         pass
 

@@ -1024,7 +1024,7 @@ def _build_undelivered_pdf_grouped_by_branch(orders: List[Dict[str, Any]]) -> by
 
     elements.append(
         Paragraph(
-            "Smart Living Emporium Plus – Undelivered Products (Inventory Pick List)",
+            "AXELERA TRADING PLUS – Undelivered Products (Inventory Pick List)",
             styles["Title"],
         )
     )
@@ -1150,7 +1150,7 @@ def _build_undelivered_pdf_grouped_by_branch(orders: List[Dict[str, Any]]) -> by
         canvas.drawString(
             30,
             ph - 40,
-            "Smart Living Emporium Plus – Undelivered Products (Inventory Pick List)",
+            "AXELERA TRADING PLUS – Undelivered Products (Inventory Pick List)",
         )
         canvas.setFont("Helvetica", 8)
         canvas.drawRightString(

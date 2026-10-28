@@ -1,6 +1,6 @@
 :root {
-  --ct-ink: #0f172a;
-  --ct-muted: #64748b;
+  --ct-ink: #092B57;
+  --ct-muted: #344054;
   --ct-border: rgba(148, 163, 184, 0.2);
   --ct-card: #ffffff;
   --ct-green: #16a34a;
@@ -103,8 +103,8 @@
 }
 
 .ct-product-card.active {
-  border-color: rgba(13, 110, 253, 0.5);
-  box-shadow: 0 10px 20px rgba(13, 110, 253, 0.12);
+  border-color: rgba(8, 102, 198, 0.5);
+  box-shadow: 0 10px 20px rgba(8, 102, 198, 0.12);
 }
 
 .ct-product-card img {
@@ -131,8 +131,8 @@
   font-size: 0.9rem;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: rgba(13, 110, 253, 0.12);
-  color: #0b3b91;
+  background: rgba(8, 102, 198, 0.12);
+  color: #092B57;
   margin-top: 0.25rem;
   margin-bottom: 0.25rem;
 }

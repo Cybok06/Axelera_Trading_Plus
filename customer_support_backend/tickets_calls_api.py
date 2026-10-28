@@ -23,6 +23,7 @@ from services.manager_suite_scope import scoped_db
 db = scoped_db(db)
 from login import get_current_identity, role_required
 from services.phone_numbers import normalize_ghana_phone
+from services.branding import SMS_SENDER_ID
 
 
 customer_support_operations_bp = Blueprint(
@@ -728,7 +729,7 @@ def send_customer_reminder(customer_id):
     if channel == "whatsapp":
         messages_col.insert_one({**base, "status": "opened"})
         return jsonify(ok=True, message="WhatsApp reminder prepared.", redirect=f"https://wa.me/{phone}?text={quote(message)}")
-    url = f"https://sms.arkesel.com/sms/api?action=send-sms&api_key={ARKESEL_API_KEY}&to={phone}&from=SMARTLIVING&sms={quote(message)}"
+    url = f"https://sms.arkesel.com/sms/api?action=send-sms&api_key={ARKESEL_API_KEY}&to={phone}&from={quote(SMS_SENDER_ID)}&sms={quote(message)}"
     try: response = requests.get(url, timeout=12); sent = response.status_code == 200 and '"code":"ok"' in response.text
     except requests.RequestException: sent = False
     messages_col.insert_one({**base, "status": "sent" if sent else "failed"})

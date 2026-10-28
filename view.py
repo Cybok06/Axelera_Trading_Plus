@@ -697,7 +697,7 @@ def customer_report_pdf(customer_id):
         story.append(Spacer(1, 8))
 
     generated_at = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
-    story.append(Paragraph("SMART LIVING", styles["ReportTitle"]))
+    story.append(Paragraph("AXELERA TRADING PLUS", styles["ReportTitle"]))
     story.append(Paragraph("Customer Product and SUSU Report", ParagraphStyle(name="Subtitle", parent=styles["Normal"], alignment=TA_CENTER, textColor=colors.HexColor("#475569"), fontSize=10)))
     story.append(Spacer(1, 10))
 

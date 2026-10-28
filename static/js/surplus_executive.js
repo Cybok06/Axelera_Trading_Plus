@@ -104,7 +104,7 @@
       let last = 0;
       for(let i=1;i<=pages;i++){
         if(!show.has(i)) continue;
-        if(i - last > 1) items.push('<li class="page-item disabled"><span class="page-link">…</span></li>');
+        if(i - last > 1) items.push('<li class="page-item disabled"><span class="page-link">â€¦</span></li>');
         add(i, i, false, i===current);
         last = i;
       }
@@ -164,7 +164,7 @@
     if(dailyChart) dailyChart.destroy();
     dailyChart = new Chart(els.dailyChart, {
       type:'line',
-      data:{ labels:sLabels, datasets:[{ label:'Surplus', data:sVals, borderColor:'#0d6efd', backgroundColor:'rgba(13,110,253,.12)', tension:.3, fill:true }] },
+      data:{ labels:sLabels, datasets:[{ label:'Surplus', data:sVals, borderColor:'#0866C6', backgroundColor:'rgba(8,102,198,.12)', tension:.3, fill:true }] },
       options:{ responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
     });
 
@@ -180,7 +180,7 @@
     if(branchChart) branchChart.destroy();
     branchChart = new Chart(els.branchChart, {
       type:'bar',
-      data:{ labels: bb.map(r => r.branch), datasets:[{ label:'Branches', data: bb.map(r => r.total), backgroundColor:'#f59e0b' }] },
+      data:{ labels: bb.map(r => r.branch), datasets:[{ label:'Branches', data: bb.map(r => r.total), backgroundColor:'#FF7900' }] },
       options:{ responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
     });
 
@@ -202,7 +202,7 @@
 
     const startIdx = total === 0 ? 0 : (page - 1) * limit + 1;
     const endIdx = Math.min(page * limit, total);
-    els.rangeMeta.textContent = `Showing ${startIdx}–${endIdx} of ${total}`;
+    els.rangeMeta.textContent = `Showing ${startIdx}â€“${endIdx} of ${total}`;
     els.historyMeta.textContent = `${total} records`;
 
     if(!data.items || !data.items.length){

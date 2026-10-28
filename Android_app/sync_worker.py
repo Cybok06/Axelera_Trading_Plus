@@ -1,4 +1,4 @@
-from api import SmartLivingAPI
+from api import AxeleraAPI
 from call_logs import app_install_time_ms, read_call_logs
 from config import BATCH_SIZE, REQUEST_TIMEOUT_SECONDS, load_device_config
 from storage import SyncStorage
@@ -8,7 +8,7 @@ class SyncWorker:
     def __init__(self, data_dir):
         self.config = load_device_config(data_dir)
         self.storage = SyncStorage(str(data_dir / "call_sync.sqlite3"))
-        self.api = SmartLivingAPI(self.config["api_base_url"], self.config["sync_token"], REQUEST_TIMEOUT_SECONDS)
+        self.api = AxeleraAPI(self.config["api_base_url"], self.config["sync_token"], REQUEST_TIMEOUT_SECONDS)
         if self.storage.get_metadata("install_cutoff_ms") is None:
             self.storage.set_metadata("install_cutoff_ms", app_install_time_ms())
 

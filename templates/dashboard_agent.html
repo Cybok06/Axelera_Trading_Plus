@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Flux 360 -- Agent Dashboard</title>
+  <title>Agent Dashboard | AXELERA TRADING PLUS</title>
 
   <!-- Favicon / PWA -->
   <link rel="icon"
-        href="https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/8744779c-1300-4a50-49de-b143d24da300/public"
+        href="{{ url_for('static', filename='login/logo.png') }}"
         type="image/png"/>
   <link rel="apple-touch-icon"
-        href="https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/8744779c-1300-4a50-49de-b143d24da300/public"/>
+        href="{{ url_for('static', filename='login/logo.png') }}"/>
   <link rel="manifest" href="/manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Axelera Flux CRM" />
-  <meta name="theme-color" content="#074073" />
+  <meta name="apple-mobile-web-app-title" content="AXELERA TRADING PLUS" />
+  <meta name="theme-color" content="#092B57" />
 
   <!-- Bootstrap 5 + Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -23,17 +23,17 @@
 
   <style>
     :root{
-      --ax-navy:#074073;
-      --ax-gold:#facc15;
+      --ax-navy:#092B57;
+      --ax-gold:#FF7900;
 
-      --ax-bg:#f5f7fb;
+      --ax-bg:#F7F9FC;
       --ax-surface:#ffffff;
-      --ax-ink:#0b1220;
-      --ax-muted:#64748b;
+      --ax-ink:#092B57;
+      --ax-muted:#344054;
       --ax-border:rgba(148,163,184,.35);
 
-      --ax-navy-2: rgba(7,64,115,.10);
-      --ax-gold-2: rgba(250,204,21,.18);
+      --ax-navy-2: rgba(8,102,198,.10);
+      --ax-gold-2: rgba(255,121,0,.08);
 
       --shadow-1: 0 10px 30px rgba(2, 8, 23, .08);
       --shadow-2: 0 18px 45px rgba(2, 8, 23, .10);
@@ -42,7 +42,7 @@
       --radius-2: 22px;
       --radius-3: 28px;
 
-      --ring: 0 0 0 .25rem rgba(250,204,21,.22);
+      --ring: 0 0 0 .25rem rgba(8,102,198,.18);
     }
 
     *{ -webkit-tap-highlight-color: transparent; }
@@ -80,7 +80,7 @@
     .ax-app-mark{
       width: 40px; height: 40px;
       border-radius: 14px;
-      background: linear-gradient(145deg, rgba(7,64,115,.08), rgba(250,204,21,.18));
+      background: linear-gradient(145deg, rgba(9,43,87,.08), rgba(255,121,0,.18));
       border: 1px solid rgba(148,163,184,.35);
       display:grid; place-items:center;
       overflow:hidden;
@@ -116,7 +116,7 @@
     .btn-ax{
       border-radius: 999px;
       font-weight: 650;
-      border: 1px solid rgba(7,64,115,.22);
+      border: 1px solid rgba(9,43,87,.22);
       background: rgba(255,255,255,.86);
     }
     .btn-ax:hover{ box-shadow: var(--shadow-1); }
@@ -124,14 +124,14 @@
 
     .btn-ax-primary{
       border: none;
-      background: linear-gradient(180deg, rgba(7,64,115,1), rgba(5,50,90,1));
+      background: linear-gradient(180deg, rgba(9,43,87,1), rgba(5,50,90,1));
       color: #fff;
     }
     .btn-ax-primary:hover{ filter: brightness(1.05); box-shadow: var(--shadow-2); }
 
     .btn-ax-gold{
-      border: 1px solid rgba(250,204,21,.35);
-      background: rgba(250,204,21,.16);
+      border: 1px solid rgba(255,121,0,.35);
+      background: rgba(255,121,0,.16);
       color: var(--ax-navy);
     }
     .btn-ax-danger{
@@ -151,11 +151,11 @@
       text-transform: uppercase;
       color: #041a30;
       background:
-        linear-gradient(135deg, rgba(250,204,21,1) 0%, rgba(255,232,112,1) 32%, rgba(255,255,255,.98) 100%);
+        linear-gradient(135deg, rgba(255,121,0,1) 0%, rgba(255,178,111,1) 32%, rgba(255,255,255,.98) 100%);
       box-shadow:
-        0 0 0 1px rgba(250,204,21,.55),
-        0 0 0 6px rgba(250,204,21,.10),
-        0 16px 36px rgba(250,204,21,.34);
+        0 0 0 1px rgba(255,121,0,.55),
+        0 0 0 6px rgba(255,121,0,.10),
+        0 16px 36px rgba(255,121,0,.34);
       animation: activationBeacon 1.15s ease-in-out infinite;
     }
     .activation-cta::before{
@@ -171,15 +171,15 @@
       color:#041a30;
       transform: translateY(-1px);
       box-shadow:
-        0 0 0 1px rgba(250,204,21,.72),
-        0 0 0 8px rgba(250,204,21,.12),
-        0 18px 42px rgba(250,204,21,.42);
+        0 0 0 1px rgba(255,121,0,.72),
+        0 0 0 8px rgba(255,121,0,.12),
+        0 18px 42px rgba(255,121,0,.42);
     }
     .activation-cta:focus{
       box-shadow:
-        0 0 0 1px rgba(250,204,21,.72),
-        0 0 0 .35rem rgba(250,204,21,.22),
-        0 18px 42px rgba(250,204,21,.42);
+        0 0 0 1px rgba(255,121,0,.72),
+        0 0 0 .35rem rgba(255,121,0,.22),
+        0 18px 42px rgba(255,121,0,.42);
     }
     .activation-cta .bi{
       font-size: 1rem;
@@ -189,7 +189,7 @@
       width: 40px; height: 40px;
       border-radius: 999px;
       object-fit: cover;
-      border: 2px solid rgba(250,204,21,.55);
+      border: 2px solid rgba(255,121,0,.55);
       box-shadow: 0 8px 18px rgba(2,8,23,.12);
     }
     .ax-user-meta{
@@ -228,7 +228,7 @@
       letter-spacing: .20em;
       text-transform: uppercase;
       font-weight: 900;
-      color: rgba(7,64,115,.85);
+      color: rgba(9,43,87,.85);
     }
     .section-note{
       font-size: .85rem;
@@ -242,8 +242,8 @@
       border-radius: var(--radius-3);
       border: 1px solid rgba(148,163,184,.28);
       background:
-        radial-gradient(900px 380px at 15% 10%, rgba(250,204,21,.22), transparent 55%),
-        radial-gradient(900px 420px at 85% 90%, rgba(7,64,115,.22), transparent 55%),
+        radial-gradient(900px 380px at 15% 10%, rgba(255,121,0,.22), transparent 55%),
+        radial-gradient(900px 420px at 85% 90%, rgba(9,43,87,.22), transparent 55%),
         linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.86));
       box-shadow: var(--shadow-2);
     }
@@ -253,7 +253,7 @@
       inset:-120px -140px auto auto;
       width: 420px;
       height: 420px;
-      background: radial-gradient(circle at 30% 30%, rgba(7,64,115,.28), transparent 60%);
+      background: radial-gradient(circle at 30% 30%, rgba(9,43,87,.28), transparent 60%);
       transform: rotate(12deg);
       pointer-events:none;
       filter: blur(.2px);
@@ -264,7 +264,7 @@
       inset:auto auto -160px -160px;
       width: 520px;
       height: 520px;
-      background: radial-gradient(circle at 35% 35%, rgba(250,204,21,.35), transparent 62%);
+      background: radial-gradient(circle at 35% 35%, rgba(255,121,0,.35), transparent 62%);
       transform: rotate(-10deg);
       pointer-events:none;
     }
@@ -287,13 +287,13 @@
       gap:.5rem;
       padding:.38rem .70rem;
       border-radius: 999px;
-      background: rgba(7,64,115,.08);
-      border: 1px solid rgba(7,64,115,.14);
+      background: rgba(9,43,87,.08);
+      border: 1px solid rgba(9,43,87,.14);
       font-weight: 850;
       letter-spacing: .10em;
       text-transform: uppercase;
       font-size: .72rem;
-      color: rgba(7,64,115,.92);
+      color: rgba(9,43,87,.92);
     }
 
     .bank-grid{
@@ -335,8 +335,8 @@
     /* Today block */
     .today-block{
       border-radius: 22px;
-      border: 1px solid rgba(7,64,115,.16);
-      background: linear-gradient(180deg, rgba(7,64,115,.06), rgba(255,255,255,.55));
+      border: 1px solid rgba(9,43,87,.16);
+      background: linear-gradient(180deg, rgba(9,43,87,.06), rgba(255,255,255,.55));
       padding: .95rem 1rem;
     }
     .today-label{
@@ -344,7 +344,7 @@
       align-items:center;
       gap:.5rem;
       font-weight: 850;
-      color: rgba(7,64,115,.92);
+      color: rgba(9,43,87,.92);
       font-size: .88rem;
       margin-bottom: .25rem;
     }
@@ -383,16 +383,16 @@
     @keyframes activationBeacon{
       0%, 100%{
         box-shadow:
-          0 0 0 1px rgba(250,204,21,.55),
-          0 0 0 6px rgba(250,204,21,.10),
-          0 16px 36px rgba(250,204,21,.34);
+          0 0 0 1px rgba(255,121,0,.55),
+          0 0 0 6px rgba(255,121,0,.10),
+          0 16px 36px rgba(255,121,0,.34);
         filter: saturate(1);
       }
       50%{
         box-shadow:
-          0 0 0 1px rgba(250,204,21,.85),
-          0 0 0 12px rgba(250,204,21,.16),
-          0 20px 46px rgba(250,204,21,.52);
+          0 0 0 1px rgba(255,121,0,.85),
+          0 0 0 12px rgba(255,121,0,.16),
+          0 20px 46px rgba(255,121,0,.52);
         filter: saturate(1.12);
       }
     }
@@ -414,8 +414,8 @@
       border-radius: 999px;
       transition: width .7s ease;
     }
-    .p-navy{ background: linear-gradient(90deg, var(--ax-navy), rgba(7,64,115,.85)); }
-    .p-gold{ background: linear-gradient(90deg, rgba(250,204,21,.95), rgba(250,204,21,.65)); }
+    .p-navy{ background: linear-gradient(90deg, var(--ax-navy), rgba(9,43,87,.85)); }
+    .p-gold{ background: linear-gradient(90deg, rgba(255,121,0,.95), rgba(255,121,0,.65)); }
     .p-green{ background: linear-gradient(90deg, #16a34a, rgba(22,163,74,.75)); }
 
     /* Loader */
@@ -432,7 +432,7 @@
     .page-loader__swipe{
       position:absolute;
       inset:0;
-      background: linear-gradient(120deg, rgba(7,64,115,.18), rgba(250,204,21,.18));
+      background: linear-gradient(120deg, rgba(9,43,87,.18), rgba(255,121,0,.18));
       transform: translateX(0);
       transition: transform .7s ease;
     }
@@ -497,12 +497,13 @@
     .snapshot-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
     .snapshot-card{position:relative;overflow:hidden;border-radius:20px;padding:24px;border:1px solid #e3e8f0;box-shadow:0 8px 22px rgba(15,31,61,.08)}
     .snapshot-card--alert{background:#fff;border-color:#f0d2ce}.snapshot-card--alert::after{content:"";position:absolute;width:150px;height:150px;border-radius:50%;right:-42px;top:-55px;background:#fbeceb}
-    .snapshot-card--navy{background:#0c1c3b;color:#fff;border-color:#0c1c3b}.snapshot-label{position:relative;z-index:1;display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase}.snapshot-card--alert .snapshot-label,.snapshot-card--alert .snapshot-amount{color:#b42318}.snapshot-card--navy .snapshot-label{color:#ffc107}.snapshot-amount{position:relative;z-index:1;margin:13px 0 20px;font-size:clamp(2rem,5vw,2.75rem);font-weight:900;line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-    .snapshot-actions{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:10px}.snapshot-actions .btn{border-radius:12px;padding:.65rem 1rem;font-weight:750}.snapshot-actions .primary-dark{background:#0c1c3b;color:#fff}.snapshot-actions .primary-gold{background:#ffbd00;color:#07152d;border-color:#ffbd00}.snapshot-actions .soft-dark{background:#223354;color:#fff;border-color:#223354}
+    .snapshot-card--navy{background:#092B57;color:#fff;border-color:#092B57}.snapshot-label{position:relative;z-index:1;display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase}.snapshot-card--alert .snapshot-label,.snapshot-card--alert .snapshot-amount{color:#b42318}.snapshot-card--navy .snapshot-label{color:#ffb26f}.snapshot-amount{position:relative;z-index:1;margin:13px 0 20px;font-size:clamp(2rem,5vw,2.75rem);font-weight:900;line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .snapshot-actions{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:10px}.snapshot-actions .btn{border-radius:12px;padding:.65rem 1rem;font-weight:750}.snapshot-actions .primary-dark{background:#092B57;color:#fff}.snapshot-actions .primary-gold{background:#FF7900;color:#092B57;border-color:#FF7900}.snapshot-actions .soft-dark{background:#EAF3FF;color:#092B57;border-color:#EAF3FF}
     .financial-section>.section-h,.financial-section>.bank-card{display:none}.ax-header-right .ax-user-meta{display:flex;align-items:flex-start}.ax-header-right .ax-user-meta .name{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .target-panel{border-radius:17px!important}.section-title{color:#213656;font-size:.72rem}
+    .target-panel{border-radius:17px!important}.section-title{color:#092B57;font-size:.72rem}
+    .ax-app-text .brand{color:#092B57;font-weight:850}
     @media(max-width:767.98px){
-      body{background:#f1f4f8}.ax-header-inner{padding:.7rem 14px .7rem 74px}.ax-app-mark{display:none}.ax-header-right>.btn{display:none!important}.agent-pic{width:38px;height:38px}main.container{padding:24px 16px!important}.snapshot-grid{grid-template-columns:1fr;gap:16px}.snapshot-card{padding:24px;border-radius:17px}.snapshot-actions{display:grid;justify-items:start}.snapshot-actions .btn{width:auto}.section-h{align-items:center}.section-title{letter-spacing:.17em}
+      body{background:#F7F9FC}.ax-header-inner{padding:.7rem 14px .7rem 74px}.ax-app-mark{display:none}.ax-header-right>.btn{display:none!important}.agent-pic{width:38px;height:38px}main.container{padding:24px 16px!important}.snapshot-grid{grid-template-columns:1fr;gap:16px}.snapshot-card{padding:24px;border-radius:17px}.snapshot-actions{display:grid;justify-items:start}.snapshot-actions .btn{width:auto}.section-h{align-items:center}.section-title{letter-spacing:.17em}
     }
 
     @keyframes dashboardSlideIn{from{opacity:0;transform:translate3d(24px,18px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -528,10 +529,10 @@
     <div class="ax-header-inner container-fluid">
       <div class="ax-header-left">
         <div class="ax-app-mark">
-          <img src="https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/8744779c-1300-4a50-49de-b143d24da300/public"
-               alt="Axelera Flux Logo">
+          <img src="{{ url_for('static', filename='login/logo.png') }}"
+               alt="Axelera Trading Plus logo">
         </div>
-        <div class="ax-app-text"><div class="sub">Greater Accra · {{ today }}</div></div>
+        <div class="ax-app-text"><div class="brand">AXELERA TRADING PLUS</div><div class="sub">Agent workspace &middot; {{ today }}</div></div>
       </div>
 
       <div class="ax-header-right">

@@ -1,0 +1,105 @@
+/* AXELERA TRADING PLUS theme shared by the agent workspace. */
+body.axelera-agent {
+  --ax-navy: #092B57;
+  --ax-blue: #0866C6;
+  --ax-orange: #FF7900;
+  --ax-gold: #FF7900;
+  --ax-page: #F7F9FC;
+  --ax-selected: #EAF3FF;
+  --ax-slate: #344054;
+  --accent: #0866C6;
+  --primary: #0866C6;
+  --bs-primary: #0866C6;
+  --bs-primary-rgb: 8, 102, 198;
+  --bs-body-color: #344054;
+  --bs-link-color: #0866C6;
+  --bs-link-hover-color: #092B57;
+  background-color: var(--ax-page);
+  color: var(--ax-slate);
+}
+body.axelera-agent:not(.dark-mode) {
+  background-image: none;
+  background-color: var(--ax-page) !important;
+}
+body.axelera-agent .toggle-btn#menuToggle {
+  background: #092B57;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.22);
+  box-shadow: 0 10px 24px rgba(9,43,87,.22);
+}
+body.axelera-agent .toggle-btn#menuToggle:hover { background: #0866C6; }
+body.axelera-agent .sidebar .badge-counter { background: #FF7900; color: #092B57; }
+body.axelera-agent .sidebar .sidebar-footer .logout-link-red:hover { background: #21588e; }
+body.axelera-agent .sidebar a:focus-visible,
+body.axelera-agent .sidebar button:focus-visible,
+body.axelera-agent .sidebar input:focus-visible,
+body.axelera-agent #menuToggle:focus-visible {
+  outline: 2px solid #FF7900;
+  outline-offset: 2px;
+}
+body.axelera-agent .text-primary { color: #0866C6 !important; }
+body.axelera-agent .bg-primary { background-color: #0866C6 !important; }
+body.axelera-agent .border-primary { border-color: #0866C6 !important; }
+body.axelera-agent .btn-primary {
+  --bs-btn-bg: #0866C6; --bs-btn-border-color: #0866C6;
+  --bs-btn-hover-bg: #092B57; --bs-btn-hover-border-color: #092B57;
+  --bs-btn-active-bg: #092B57; --bs-btn-active-border-color: #092B57;
+  background-color: #0866C6; border-color: #0866C6;
+}
+body.axelera-agent .btn-primary:hover { background-color: #092B57; border-color: #092B57; }
+body.axelera-agent .btn-outline-primary { color: #0866C6; border-color: #0866C6; }
+body.axelera-agent .btn-outline-primary:hover { color: #fff; background: #0866C6; }
+body.axelera-agent .btn-warning {
+  --bs-btn-bg: #FF7900; --bs-btn-border-color: #FF7900;
+  --bs-btn-hover-bg: #e66d00; --bs-btn-hover-border-color: #e66d00;
+  background-color: #FF7900; border-color: #FF7900; color: #092B57;
+}
+body.axelera-agent .btn-warning:hover { background-color: #e66d00; border-color: #e66d00; }
+body.axelera-agent .form-control:focus,
+body.axelera-agent .form-select:focus,
+body.axelera-agent .search-input:focus,
+body.axelera-agent .select2-container--focus .select2-selection {
+  border-color: #0866C6;
+  box-shadow: 0 0 0 .22rem rgba(8,102,198,.16);
+}
+body.axelera-agent .form-check-input:checked { background-color: #0866C6; border-color: #0866C6; }
+body.axelera-agent a:not(.btn):not(.nav-link):not(.logout-link-red) { text-decoration-color: rgba(8,102,198,.35); }
+body.axelera-agent .card,
+body.axelera-agent .profile-card,
+body.axelera-agent .customer-card,
+body.axelera-agent .chart-container,
+body.axelera-agent .card-clean,
+body.axelera-agent .section-card,
+body.axelera-agent .delivery-list { border-color: #dce7f4; }
+body.axelera-agent .table thead,
+body.axelera-agent .table-light,
+body.axelera-agent .delivery-list th { --bs-table-bg: #EAF3FF; background-color: #EAF3FF; color: #092B57; }
+body.axelera-agent .nav-pills .nav-link.active,
+body.axelera-agent .page-item.active .page-link { background: #0866C6; border-color: #0866C6; color: #fff; }
+body.axelera-agent .mode-badge,
+body.axelera-agent .range-badge { background: #EAF3FF; border-color: #c7dffc; color: #092B57; }
+body.axelera-agent .chip.active { background: #0866C6; border-color: #0866C6; box-shadow: 0 6px 16px rgba(8,102,198,.2); }
+body.axelera-agent .brand-footer,
+body.axelera-agent footer:not(.sidebar-footer) { border-color: #dce7f4; }
+body.axelera-agent .brand-footer .brand-name-text { color: #092B57; }
+body.axelera-agent #submitBtn,
+body.axelera-agent .delivery-button.primary { background: #0866C6; border-color: #0866C6; }
+body.axelera-agent #submitBtn:hover,
+body.axelera-agent .delivery-button.primary:hover { background: #092B57; border-color: #092B57; }
+body.axelera-agent .payment-modal .modal-header,
+body.axelera-agent .delivery-hero,
+body.axelera-agent .page-header { background: linear-gradient(120deg,#092B57,#0866C6); }
+body.axelera-agent .summary-total { color: #0866C6; }
+body.axelera-agent .summary-total .amount-highlight { background: #0866C6; }
+body.axelera-agent .view-payments-link { background: #0866C6; box-shadow: 0 8px 16px rgba(8,102,198,.2); }
+body.axelera-agent .view-payments-link:hover { background: #092B57; }
+body.axelera-agent .add-customer-btn { background: #FF7900; color: #092B57; }
+body.axelera-agent .navbar-brand { color: #092B57; font-weight: 800; }
+body.axelera-agent .navbar > .container-fluid { padding-left: 80px !important; }
+body.axelera-agent .ax-header-inner { padding-left: 84px; }
+body.axelera-agent .loader { color: #0866C6; }
+body.axelera-agent footer:not(.sidebar-footer) { background-color: #F7F9FC; color: #344054; }
+@media (max-width: 767px) {
+  body.axelera-agent .sidebar { width: 264px; left: -264px; }
+  body.axelera-agent .sidebar.active { left: 0; }
+}

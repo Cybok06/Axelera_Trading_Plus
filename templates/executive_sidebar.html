@@ -6,7 +6,7 @@
 <style>
   .sidebar {
     position: fixed; top: 0; left: 0; width: 250px; height: 100vh;
-    background-color: #ffffff; color: #2c3e50; padding: 1rem;
+    background-color: #ffffff; color: #344054; padding: 1rem;
     box-shadow: 2px 0 10px rgba(0, 0, 0, 0.05);
     transition: left 0.3s ease-in-out; z-index: 1050;
     display: flex; flex-direction: column;
@@ -15,7 +15,7 @@
 
   .sidebar-header { display: flex; flex-direction: column; align-items: center; margin-bottom: 0.75rem; flex: 0 0 auto; }
   .sidebar-header img { width: 50px; height: 50px; object-fit: contain; border-radius: 50%; }
-  .sidebar-header strong { margin-top: 0.5rem; font-size: 1.1rem; color: #007bff; font-weight: 600; }
+  .sidebar-header strong { margin-top: 0.5rem; font-size: 1.1rem; color: #0866C6; font-weight: 600; }
 
   .sidebar-body {
     flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -31,17 +31,17 @@
   }
 
   .sidebar a {
-    display: flex; align-items: center; color: #2c3e50; text-decoration: none;
+    display: flex; align-items: center; color: #344054; text-decoration: none;
     padding: 0.55rem 0.75rem; font-size: 0.95rem; font-weight: 500;
     border-radius: 6px; transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   }
-  .sidebar a:hover { background-color: #f0f4ff; color: #007bff; }
-  .sidebar a.text-primary { background-color: #e8f0fe; color: #007bff; }
+  .sidebar a:hover { background-color: #EAF3FF; color: #0866C6; }
+  .sidebar a.text-primary { background-color: #EAF3FF; color: #0866C6; }
 
-  .sidebar a i { width: 25px; text-align: center; margin-right: 10px; color: #007bff; font-size: 1.1rem; }
+  .sidebar a i { width: 25px; text-align: center; margin-right: 10px; color: #0866C6; font-size: 1.1rem; }
 
   .sidebar-toggle {
-    position: fixed; top: 1rem; left: 260px; background-color: #007bff; color: #fff;
+    position: fixed; top: 1rem; left: 260px; background-color: #0866C6; color: #fff;
     border: none; z-index: 1100; border-radius: 50%; width: 40px; height: 40px;
     font-size: 1.25rem; display: flex; align-items: center; justify-content: center;
     transition: left 0.3s ease-in-out;
@@ -61,7 +61,7 @@
     border-radius: 999px; padding: 0.2rem 0.5rem; font-size: 0.75rem; font-weight: 700;
   }
   .soft-badge {
-    margin-left: auto; background: #e7f1ff; color: #0d6efd;
+    margin-left: auto; background: #EAF3FF; color: #0866C6;
     border-radius: 999px; padding: 0.15rem 0.5rem; font-size: 0.72rem; font-weight: 700;
   }
   .soft-badge-yellow {
@@ -70,7 +70,7 @@
   .badge-new {
     margin-left: auto;
     background: #ffffff;
-    color: #0d6efd;
+    color: #0866C6;
     border-radius: 999px;
     padding: 0.18rem 0.6rem;
     font-size: 0.7rem;
@@ -116,7 +116,7 @@
   }
   .suite-caret {
     margin-left: auto;
-    color: #007bff;
+    color: #0866C6;
     transition: transform 0.18s ease;
   }
   .suite-open .suite-caret { transform: rotate(180deg); }
@@ -135,12 +135,31 @@
     border-radius: 6px;
   }
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/executive_theme.css', v='20261028-1') }}">
+<script>(() => {
+  document.body.classList.add('axelera-executive');
+  if (!document.title.includes('AXELERA TRADING PLUS')) document.title = (document.title || 'Executive') + ' | AXELERA TRADING PLUS';
+  let executiveFavicon = document.querySelector('link[rel="icon"]');
+  if (!executiveFavicon) {
+    executiveFavicon = document.createElement('link');
+    executiveFavicon.rel = 'icon';
+    document.head.appendChild(executiveFavicon);
+  }
+  executiveFavicon.href = {{ url_for('static', filename='login/logo.png') | tojson }};
+  executiveFavicon.type = 'image/png';
+  let executiveThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (!executiveThemeColor) {
+    executiveThemeColor = document.createElement('meta');
+    executiveThemeColor.name = 'theme-color';
+    document.head.appendChild(executiveThemeColor);
+  }
+  executiveThemeColor.content = '#092B57';
+})();</script>
 
 <!-- Sidebar -->
 <div class="sidebar" id="sidebar">
   <div class="sidebar-header">
-    <img src="https://imagedelivery.net/h9fmMoa1o2c2P55TcWJGOg/10283f28-b9a0-4100-b254-19a854386800/public" alt="SmartLiving Logo" />
-    <strong>SMARTLIVING</strong>
+    <img src="{{ url_for('static', filename='login/logo_name.png') }}" alt="AXELERA TRADING PLUS" />
   </div>
 
   <div class="sidebar-body">
@@ -163,7 +182,7 @@
     <a href="{{ url_for('meeting_report.overview') }}"
        target="_blank" rel="noopener noreferrer"
        class="{% if request.path.startswith('/meeting-report') %}text-primary fw-bold{% endif %}">
-      <i class="bi bi-people"></i> BUSSINESS HEALTH
+      <i class="bi bi-people"></i> Business Health
       <span class="soft-badge soft-badge-yellow">NEW</span>
     </a>
 
@@ -348,9 +367,9 @@
          onclick="toggleSuite()"
          aria-expanded="false"
          id="suiteToggleLink"
-         style="display:flex;align-items:center;color:#2c3e50;text-decoration:none;padding:0.55rem 0.75rem;font-size:0.95rem;font-weight:500;border-radius:6px;">
-        <i class="bi bi-grid-3x3-gap-fill" style="width:25px;text-align:center;margin-right:10px;color:#007bff;font-size:1.1rem;"></i>
-        Suit
+         style="display:flex;align-items:center;text-decoration:none;padding:0.55rem 0.75rem;font-size:0.95rem;font-weight:500;border-radius:6px;">
+        <i class="bi bi-grid-3x3-gap-fill" style="width:25px;text-align:center;margin-right:10px;font-size:1.1rem;"></i>
+        Suite
         <i class="bi bi-chevron-down suite-caret" id="suiteCaret"></i>
       </a>
 
@@ -370,9 +389,9 @@
         <a href="/accounting/dashboard"
            target="_blank" rel="noopener noreferrer"
            class="accounting-link"
-           style="background: linear-gradient(120deg, #0d6efd, #4f46e5); color:#fff !important; box-shadow:0 4px 10px rgba(13,110,253,0.25);">
+           style="background:#0866C6;color:#fff !important;box-shadow:0 4px 10px rgba(8,102,198,0.2);">
           <i class="bi bi-journal-check" style="color:#fff;"></i> Accounting Suite
-          <span class="badge-new" style="color:#0d6efd;background:#fff;">NEW</span>
+          <span class="badge-new" style="color:#092B57;background:#fff;">NEW</span>
         </a>
       </div>
     </div>

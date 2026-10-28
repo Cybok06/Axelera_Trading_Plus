@@ -10,6 +10,7 @@ import requests
 from urllib.parse import quote
 
 from db import db
+from services.branding import COMPANY_NAME, SMS_SENDER_ID
 
 auth_password_reset_bp = Blueprint("auth_password_reset", __name__, url_prefix="/auth")
 
@@ -82,7 +83,7 @@ def _send_sms_arkesel(phone: str, message: str) -> tuple[str, int | None, str, s
         "https://sms.arkesel.com/sms/api?action=send-sms"
         f"&api_key={ARKESEL_API_KEY}"
         f"&to={phone}"
-        "&from=SMARTLIVING"
+        f"&from={quote(SMS_SENDER_ID)}"
         f"&sms={quote(message)}"
     )
 
@@ -223,7 +224,7 @@ def forgot_password():
             flash("Phone number is invalid. Please contact support.", "error")
             return redirect(url_for("auth_password_reset.forgot_password"))
 
-        message = f"SmartLiving Password Reset: Your code is {otp}. Expires in 10 minutes."
+        message = f"{COMPANY_NAME} Password Reset: Your code is {otp}. Expires in 10 minutes."
         status, http_status, resp_text, sms_url = _send_sms_arkesel(phone_to_send, message)
         _update_sms_log(reset_id, status, http_status, resp_text, sms_url)
 
@@ -330,7 +331,7 @@ def resend_code():
         flash("Phone number is invalid. Please contact support.", "error")
         return redirect(url_for("auth_password_reset.verify_code"))
 
-    message = f"SmartLiving Password Reset: Your code is {otp}. Expires in 10 minutes."
+        message = f"{COMPANY_NAME} Password Reset: Your code is {otp}. Expires in 10 minutes."
     status, http_status, resp_text, sms_url = _send_sms_arkesel(phone_to_send, message)
     _update_sms_log(oid, status, http_status, resp_text, sms_url)
 

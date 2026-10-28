@@ -1983,7 +1983,7 @@ def hr_branch_export_pdf(branch):
 
         styles = getSampleStyleSheet()
         story = []
-        story.append(Paragraph(f"<b>Smart Living — Branch Payroll Report</b>", styles["Title"]))
+        story.append(Paragraph("<b>AXELERA TRADING PLUS — Branch Payroll Report</b>", styles["Title"]))
         story.append(Paragraph(f"Branch: <b>{branch_key}</b> &nbsp;&nbsp; Month: <b>{_month_label(month)}</b> &nbsp;&nbsp; Status: <b>{status}</b>", styles["Normal"]))
         story.append(Spacer(1, 10))
 

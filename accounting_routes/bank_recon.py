@@ -24,10 +24,10 @@ bank_recon_bp = Blueprint("bank_recon", __name__, template_folder="../templates"
 bank_accounts_col = db["bank_accounts"]
 bank_lines_col    = db["bank_statement_lines"]   # imported + manual lines
 
-# Live bank metrics collections (SmartLiving)
+# Live bank metrics collections (AXELERA TRADING PLUS)
 payments_col = db["payments"]        # confirmed inbound cash-ins
 tax_col      = db["tax_records"]     # P-Tax outflows (source_bank_id)
-# NOTE: Old BDC/OMC collection removed for SmartLiving
+# NOTE: Old BDC/OMC collection removed for AXELERA TRADING PLUS
 # sbdc_col  = db["s_bdc_payment"]
 
 
@@ -116,7 +116,7 @@ def _sum_confirmed_in(account: dict) -> float:
     Sum of confirmed inbound payments for this bank (by name + last4).
 
     NOTE: This is still using bank_name + account_last4 for compatibility with
-    existing SmartLiving payment records.
+    existing AXELERA TRADING PLUS payment records.
     """
     try:
         pipe = [
@@ -198,7 +198,7 @@ def view(account_id):
     if not acc_doc:
         return "Bank account not found", 404
 
-    # ==== Live bank metrics (SmartLiving) ====
+    # ==== Live bank metrics (AXELERA TRADING PLUS) ====
     bank_name = acc_doc.get("bank_name") or ""
     raw_acc_no = acc_doc.get("account_no") or acc_doc.get("account_number") or ""
     last4 = _last4(raw_acc_no)
@@ -207,7 +207,7 @@ def view(account_id):
     total_in = _sum_confirmed_in(acc_doc)
     ptax_out = _sum_ptax_out(oid)
 
-    # For now, SmartLiving bank recon omits the old BDC/OMC outflows.
+    # For now, AXELERA TRADING PLUS bank recon omits the old BDC/OMC outflows.
     total_out = ptax_out
     live_balance = opening + total_in - total_out
 
