@@ -9,7 +9,7 @@ from test_payment_printing import printer_app, save_payment
 playwright = pytest.importorskip('playwright.sync_api')
 
 
-def test_receipt_connect_print_once_skip_and_partial_failure(printer_app, tmp_path):
+def test_receipt_connect_print_once_cancel_and_partial_failure(printer_app, tmp_path):
     app, client, db, ids, customer, access, _ = printer_app
     receipt = save_payment(printer_app)
     server = make_server('127.0.0.1', 0, app, threaded=True)
@@ -36,9 +36,24 @@ def test_receipt_connect_print_once_skip_and_partial_failure(printer_app, tmp_pa
             page.goto(base+'/_printer')
             page.wait_for_function('Boolean(window.PaymentPrinter)')
             page.evaluate('r=>window.PaymentPrinter.open(r)', receipt)
-            playwright.expect(page.locator('#paymentReceiptPreview')).to_contain_text('Ama <unsafe>')
+            playwright.expect(page.locator('#rCustomerName')).to_have_text('Ama <unsafe>')
+            assert page.locator('#paymentReceiptFormat').input_value() == 'short'
+            assert 'short-receipt' in page.locator('#thermalReceipt').get_attribute('class')
+            page.locator('#paymentReceiptFormat').select_option('full')
+            assert 'short-receipt' not in page.locator('#thermalReceipt').get_attribute('class')
+            playwright.expect(page.locator('#rTotalPaid')).to_be_visible()
+            page.locator('#paymentReceiptFormat').select_option('short')
+            playwright.expect(page.locator('#rTotalPaid')).not_to_be_visible()
             assert page.locator('#paymentReceiptPreview script').count() == 0
             playwright.expect(page.locator('#receiptConnectAndPrint')).to_be_visible()
+            # HTML error pages must never be parsed as receipt JSON or send bytes.
+            page.route('**/payment-receipts/*/claim', lambda route: route.fulfill(
+                status=502, content_type='text/html', body='<!doctype html><h1>Bad gateway</h1>'))
+            page.locator('#receiptConnectAndPrint').click()
+            playwright.expect(page.locator('#receiptConnectionPrompt')).to_contain_text('unexpected response (502)')
+            assert page.evaluate('window.printerBytes') == 0
+            assert db.payments.find_one({})['print_status'] == 'pending'
+            page.unroute('**/payment-receipts/*/claim')
             acknowledgements = []
             def lose_first_ack(route):
                 acknowledgements.append(True)
@@ -70,18 +85,16 @@ def test_receipt_connect_print_once_skip_and_partial_failure(printer_app, tmp_pa
             playwright.expect(page.locator('#receiptPrinterModal')).not_to_be_visible()
             # A new page has no connection, so cancellation leaves the saved payment unprinted.
             page.reload(); page.wait_for_function('Boolean(window.PaymentPrinter)')
-            result = client.post('/add_payment', data={'customer_id': str(customer), 'amount': '12', 'is_susu': 'yes', 'force': 'yes'}, headers={'X-Requested-With': 'XMLHttpRequest'})
+            result = client.post('/payment/add_payment', data={'customer_id': str(customer), 'amount': '12', 'is_susu': 'yes', 'force': 'yes'}, headers={'X-Requested-With': 'XMLHttpRequest'})
             second = result.json['receipt']
             page.evaluate('window.cancelChooser=true')
             page.evaluate('r=>window.PaymentPrinter.open(r)', second)
             page.locator('#receiptConnectAndPrint').click()
             playwright.expect(page.locator('#receiptConnectionPrompt')).to_contain_text('selection cancelled')
-            page.locator('#receiptPrintSkip').click()
-            playwright.expect(page.locator('#receiptPrinterModal')).not_to_be_visible()
-            assert db.payments.find_one({'amount': 12})['print_status'] == 'skipped'
+            assert page.locator('#receiptPrintSkip').count() == 0
+            assert db.payments.find_one({'amount': 12})['print_status'] == 'pending'
             # A transport error after claiming locks the receipt, with printed=false.
             page.evaluate('window.cancelChooser=false;window.failWrite=true')
-            page.evaluate('r=>window.PaymentPrinter.open(r)', second)
             page.locator('#receiptConnectAndPrint').click()
             playwright.expect(page.locator('#receiptPrintState')).to_have_text('Print result uncertain')
             assert db.payments.find_one({'amount': 12})['printed'] is False
@@ -107,7 +120,7 @@ def test_add_payment_opens_receipt_instead_of_success_modal(printer_app):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base+'/_signin/agent')
-            page.goto(base+'/add_payment')
+            page.goto(base+'/payment/add_payment')
             page.wait_for_function('Boolean(window.PaymentPrinter) && Boolean(window.jQuery)')
             page.locator('#toggleSusuBtn').click()
             page.locator('input[name="amount"]').fill('30')
@@ -117,9 +130,8 @@ def test_add_payment_opens_receipt_instead_of_success_modal(printer_app):
             playwright.expect(page.locator('#successModal')).not_to_be_visible()
             assert db.payments.count_documents({}) == 1
             assert db.payments.find_one({})['printed'] is False
-            page.locator('#receiptPrintSkip').click()
-            playwright.expect(page.locator('#receiptPrinterModal')).not_to_be_visible()
-            assert db.payments.find_one({})['print_status'] == 'skipped'
+            assert page.locator('#receiptPrintSkip').count() == 0
+            assert db.payments.find_one({})['print_status'] == 'pending'
             assert not errors, errors
             browser.close()
     finally:

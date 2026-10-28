@@ -37,10 +37,3 @@ def finish_print(payment_id, agent_id, token, outcome):
     query.update(printed=False, print_status={'$in': ['printing', 'uncertain']})
     return db.payments.find_one_and_update(query, {'$set': changes}, return_document=ReturnDocument.AFTER)
 
-
-def skip_print(payment_id, agent_id):
-    query = dict(owner_query(payment_id, agent_id), printed=False,
-                 printer_feature_enabled=True, print_status={'$in': ['pending', 'skipped', 'failed']})
-    return db.payments.find_one_and_update(
-        query, {'$set': {'print_status': 'skipped', 'print_skipped_at': datetime.utcnow()}},
-        return_document=ReturnDocument.AFTER)

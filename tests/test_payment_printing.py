@@ -63,7 +63,7 @@ def printer_app():
             return User(doc) if doc else None
         app.jinja_loader = ChoiceLoader([DictLoader({'side_bar.html': '', 'executive_sidebar.html': ''}), app.jinja_loader])
         app.url_build_error_handlers.append(lambda error, endpoint, values: '/_unused/' + endpoint)
-        app.register_blueprint(payments.payment_bp)
+        app.register_blueprint(payments.payment_bp, url_prefix="/payment")
         app.register_blueprint(access_routes.printer_access_bp)
         @app.get('/_signin/<key>')
         def signin(key):
@@ -82,7 +82,7 @@ def printer_app():
 def save_payment(env):
     app, client, db, ids, customer, access, _ = env
     access.set_access('branch', 'Accra', True, str(ids['executive']))
-    result = client.post('/add_payment', data={'customer_id': str(customer), 'amount': '25.50', 'is_susu': 'yes'},
+    result = client.post('/payment/add_payment', data={'customer_id': str(customer), 'amount': '25.50', 'is_susu': 'yes'},
                          headers={'X-Requested-With': 'XMLHttpRequest'})
     assert result.status_code == 200, result.data
     assert result.json['ok']
@@ -90,7 +90,7 @@ def save_payment(env):
 
 
 def action(client, receipt, kind, **data):
-    return client.post('/payment-receipts/' + receipt['document_id'] + '/' + kind,
+    return client.post('/payment/payment-receipts/' + receipt['document_id'] + '/' + kind,
                        json=data, headers={'X-Printer-CSRF': 'csrf'})
 
 
@@ -111,18 +111,19 @@ def test_access_inheritance_overrides_and_revocation(printer_app):
     assert not access.has_printer_access(ids['executive'])
 
 
-def test_payment_skip_claim_complete_once_and_server_timing(printer_app):
+def test_payment_claim_complete_once_and_server_timing(printer_app):
     _, client, db, ids, _, _, _ = printer_app
     receipt = save_payment(printer_app)
     assert receipt['printer_enabled'] is True
     payment = db.payments.find_one({})
     assert payment['printed'] is False and payment['printed_at'] is None
     assert payment['payment_recorded_at'] == payment['created_at']
-    assert action(client, receipt, 'skip').json['receipt']['print_status'] == 'skipped'
+    assert action(client, receipt, 'skip').status_code == 400
+    assert db.payments.find_one({})['print_status'] == 'pending'
     claim = action(client, receipt, 'claim')
     assert claim.status_code == 200
     assert action(client, receipt, 'claim').status_code == 409
-    assert action(client, receipt, 'skip').status_code == 409
+    assert action(client, receipt, 'skip').status_code == 400
     token = claim.json['token']
     assert action(client, receipt, 'finish', token='wrong', outcome='printed').status_code == 409
     db.payments.update_one({}, {'$set': {'payment_recorded_at': datetime.utcnow() - timedelta(seconds=10)}})
@@ -137,7 +138,7 @@ def test_payment_skip_claim_complete_once_and_server_timing(printer_app):
 def test_unauthorized_csrf_cross_agent_and_uncertain_lock(printer_app):
     _, client, db, ids, _, access, _ = printer_app
     receipt = save_payment(printer_app)
-    assert client.post('/payment-receipts/'+receipt['document_id']+'/claim', json={}).status_code == 403
+    assert client.post('/payment/payment-receipts/'+receipt['document_id']+'/claim', json={}).status_code == 403
     client.get('/_signin/other')
     assert action(client, receipt, 'claim').status_code == 409
     client.get('/_signin/agent')
@@ -155,13 +156,13 @@ def test_unauthorized_csrf_cross_agent_and_uncertain_lock(printer_app):
 def test_executive_page_and_default_legacy_flow(printer_app):
     _, client, db, ids, _, access, _ = printer_app
     assert client.get('/executive/printer-access').status_code == 403
-    assert b'paymentPrinterPanel' not in client.get('/add_payment').data
+    assert b'paymentPrinterPanel' not in client.get('/payment/add_payment').data
     client.get('/_signin/executive')
     assert client.get('/executive/printer-access').status_code == 200
     with client.session_transaction() as state: csrf = state['printer_access_csrf']
     assert client.post('/executive/printer-access', data={'scope':'branch','target':'Accra','action':'grant','csrf':csrf}).status_code == 302
     client.get('/_signin/agent')
-    assert b'paymentPrinterPanel' in client.get('/add_payment').data
+    assert b'paymentPrinterPanel' in client.get('/payment/add_payment').data
     assert access.has_printer_access(ids['agent'])
 
 
@@ -191,3 +192,33 @@ def test_verified_momo_receipt_defaults_and_idempotence(printer_app):
     again, created = module._finalize_momo_attempt('TEST-MOMO', verified)
     assert not created and again['_id'] == payment['_id']
     assert db.payments.count_documents({}) == 1
+
+
+def test_receipt_design_and_encoder_are_copied_from_prototype():
+    root = Path(__file__).resolve().parents[1]
+    prototype = (root/'printer_test-main/index.html').read_text(encoding='utf-8')
+    javascript = (root/'static/js/payment_printer.js').read_text(encoding='utf-8')
+    template = (root/'templates/partials/payment_printer.html').read_text(encoding='utf-8')
+    css = (root/'static/payment_printer.css').read_text(encoding='utf-8')
+    article = prototype[prototype.index('<article id="thermalReceipt"'):prototype.index('</article>')+len('</article>')]
+    assert article in template
+    styles = prototype[prototype.index('    .receipt-stage {'):prototype.index('    .print-anim-panel {')]
+    assert styles in css
+    encoder = prototype[prototype.index('      function sanitizePrinterText('):prototype.index('      async function writePrinterBytes(')]
+    start = encoder.index('      function renderPaymentProgress(')
+    end = encoder.index('      function createProgressCanvas(', start)
+    encoder = encoder[:start] + encoder[end:]
+    assert encoder in javascript
+    assert 'receiptFormat:"short"' in javascript
+    assert 'receiptPrintSkip' not in template + javascript
+
+
+def test_receipt_urls_follow_deployment_mount(printer_app):
+    import json
+    import re
+    _, client, _, ids, _, access, _ = printer_app
+    access.set_access('agent', str(ids['agent']), True, 'executive')
+    response = client.get('/payment/add_payment', environ_overrides={'SCRIPT_NAME': '/crm'})
+    config = json.loads(re.search(r'<script id="paymentPrinterConfig"[^>]*>(.*?)</script>', response.text).group(1))
+    assert config['pendingUrl'] == '/crm/payment/payment-receipts/pending'
+    assert config['actionUrl'] == '/crm/payment/payment-receipts/__PAYMENT_ID__/__ACTION__'

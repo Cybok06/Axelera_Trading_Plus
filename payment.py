@@ -16,7 +16,7 @@ from urllib.parse import quote  # ✅ Correct quote function
 from db import db
 from services.activation_groups import get_accessible_agent_ids
 from services.printer_access import has_printer_access, payment_print_defaults, agent_branch
-from services.payment_printing import claim_print, finish_print, skip_print
+from services.payment_printing import claim_print, finish_print
 from services.payment_account_routing import get_momo_payout_account, payout_snapshot
 
 load_dotenv()
@@ -814,8 +814,6 @@ def receipt_print_action(payment_id, action):
             return jsonify(ok=False, message='Printer access is required.'), 403
         if action == 'claim':
             payment = claim_print(oid, current_user.id)
-        elif action == 'skip':
-            payment = skip_print(oid, current_user.id)
         else:
             return jsonify(ok=False, message='Invalid print action.'), 400
     if not payment:
