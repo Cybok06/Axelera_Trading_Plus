@@ -1,5 +1,6 @@
 """Real login code and template; isolated collections and no external calls."""
 import importlib.util
+import re
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -12,6 +13,23 @@ from flask import Flask
 from flask_login import LoginManager
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_login_uses_axelera_brand_and_share_image(login_app):
+    app, _, _ = login_app
+    response = app.test_client().get('/login')
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert '<title>Sign in | AXELERA TRADING PLUS</title>' in html
+    assert 'content="#092B57"' in html
+    assert 'property="og:image"' in html
+    assert 'https://localhost/static/login/logo_name.png' in html
+    assert '/static/login/logo.png' in html
+    assert 'window.__AXELERA_LOGIN__' in html
+    assert 'SmartLiving Emporium Plus' not in html
+    asset_names = re.findall(r'/static/login/assets/(index-[^"?]+\.(?:js|css))', html)
+    assert len(asset_names) == 2
+    assert all((ROOT / 'static/login/assets' / name).is_file() for name in asset_names)
 
 
 @pytest.fixture

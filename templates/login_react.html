@@ -3,15 +3,29 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0d6efd">
-    <title>Login - SmartLiving Emporium Plus</title>
-    <link rel="icon" href="{{ url_for('static', filename='login/favicon.svg') }}" type="image/svg+xml">
-    <link rel="stylesheet" href="{{ url_for('static', filename='login/assets/index-DeebjorF.css') }}">
+    <meta name="theme-color" content="#092B57">
+    <meta name="description" content="Sign in to the AXELERA TRADING PLUS secure workspace.">
+    <title>Sign in | AXELERA TRADING PLUS</title>
+    <link rel="icon" href="{{ url_for('static', filename='login/logo.png') }}" type="image/png">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='login/logo.png') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="AXELERA TRADING PLUS">
+    <meta property="og:description" content="Secure workspace for AXELERA TRADING PLUS.">
+    <meta property="og:url" content="{{ url_for('login.login', _external=True, _scheme='https') }}">
+    <meta property="og:image" content="{{ url_for('static', filename='login/logo_name.png', _external=True, _scheme='https') }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="970">
+    <meta property="og:image:height" content="211">
+    <meta property="og:image:alt" content="AXELERA TRADING PLUS logo">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="AXELERA TRADING PLUS">
+    <meta name="twitter:image" content="{{ url_for('static', filename='login/logo_name.png', _external=True, _scheme='https') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login/assets/index-tJNmY1zc.css') }}">
   </head>
   <body>
     {% with flashed = get_flashed_messages(with_categories=true) %}
       <script>
-        window.__SMARTLIVING_LOGIN__ = {
+        window.__AXELERA_LOGIN__ = {
           action: {{ url_for('login.login') | tojson }},
           forgotPasswordUrl: {{ url_for('auth_password_reset.forgot_password') | tojson }},
           next: {{ (next_url or '') | tojson }},
@@ -30,6 +44,6 @@
         <button type="submit">Sign in</button>
       </form>
     </noscript>
-    <script type="module" src="{{ url_for('static', filename='login/assets/index-lW3yB9mL.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='login/assets/index-CGoy6RDG.js') }}"></script>
   </body>
 </html>

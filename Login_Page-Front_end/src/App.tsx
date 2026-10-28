@@ -1,4 +1,4 @@
-import { FormEvent, PointerEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 type LoginConfig = {
   action?: string;
@@ -9,52 +9,18 @@ type LoginConfig = {
 
 declare global {
   interface Window {
-    __SMARTLIVING_LOGIN__?: LoginConfig;
+    __AXELERA_LOGIN__?: LoginConfig;
   }
 }
 
-const loginConfig = window.__SMARTLIVING_LOGIN__ || {};
-
-const iconPaths: Record<string, string> = {
-  home: "M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6",
-  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z",
-  wifi: "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
-  lock: "M7 10V7a5 5 0 0 1 10 0v3M6 10h12v10H6z",
-  thermo: "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z",
-  bolt: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
-  cam: "M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
-  shield: "M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z",
-  plug: "M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4",
-};
-
-const floaters = [
-  ["home", 8, 14, 46, 0, 16], ["bulb", 78, 10, 38, 2, 19], ["wifi", 70, 62, 52, 4, 22],
-  ["thermo", 14, 70, 34, 1, 18], ["bolt", 46, 82, 30, 3, 15], ["cam", 86, 36, 40, 5, 21],
-  ["lock", 30, 40, 26, 6, 17], ["shield", 56, 24, 28, 2.5, 20], ["plug", 90, 86, 32, 7, 23],
-] as const;
-
-function FloatingIcons({ variant }: { variant: "light" | "dark" }) {
-  return (
-    <div className={`floaters floaters--${variant}`} aria-hidden="true">
-      {floaters.map(([name, x, y, size, delay, dur], i) => (
-        <span
-          key={i}
-          className="floater"
-          style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDelay: `-${delay}s`, animationDuration: `${dur}s` }}
-        >
-          <svg viewBox="0 0 24 24"><path d={iconPaths[name]} /></svg>
-        </span>
-      ))}
-    </div>
-  );
-}
+const loginConfig = window.__AXELERA_LOGIN__ || {};
 
 function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? "brand-mark brand-mark--small" : "brand-mark"}>
       <img
-        src="/static/login/smartliving-source.png"
-        alt="Smartliving Emporium Plus"
+        src="/static/login/logo_name.png"
+        alt="AXELERA TRADING PLUS"
       />
     </div>
   );
@@ -142,36 +108,17 @@ export default function App() {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     );
   }, []);
-  function trackPointer(event: PointerEvent<HTMLElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = (event.clientY - rect.top) / rect.height;
-    event.currentTarget.style.setProperty("--mx", `${x * 100}%`);
-    event.currentTarget.style.setProperty("--my", `${y * 100}%`);
-    event.currentTarget.style.setProperty("--px", `${(x - 0.5) * 24}px`);
-    event.currentTarget.style.setProperty("--py", `${(y - 0.5) * 24}px`);
-  }
-
   return (
     <main className="app-shell">
       <div className="ambient ambient--one" />
       <div className="ambient ambient--two" />
-      <FloatingIcons variant="dark" />
 
-      <section className="login-card" aria-label="Smartliving login">
-        <aside className="brand-panel" onPointerMove={trackPointer}>
+      <section className="login-card" aria-label="AXELERA TRADING PLUS login">
+        <aside className="brand-panel">
           <div className="brand-panel__glow" />
-          <div className="brand-panel__spot" />
           <div className="brand-panel__grid" />
-          <div className="parallax">
-            <FloatingIcons variant="light" />
-          </div>
           <div className="brand-panel__top">
             <BrandMark />
-            <div>
-              <p className="eyebrow eyebrow--light">Smartliving</p>
-              <p className="brand-name">Emporium Plus</p>
-            </div>
           </div>
 
           <div className="brand-panel__content">
@@ -180,11 +127,10 @@ export default function App() {
               Secure partner portal
             </span>
             <h1>
-              Welcome back to <span>SMART LIVING.</span>
+              Welcome to <span>AXELERA TRADING PLUS.</span>
             </h1>
             <p>
-              Access your workspace, manage your services, and keep everything
-              moving from one secure place.
+              Your secure workspace for trading, customers, payments and daily operations.
             </p>
           </div>
 
@@ -193,10 +139,6 @@ export default function App() {
         <div className="form-panel">
           <header className="mobile-brand">
             <BrandMark compact />
-            <div>
-              <p className="eyebrow">Smartliving</p>
-              <p className="mobile-brand__name">Emporium Plus</p>
-            </div>
           </header>
 
           <div className="form-wrap">
@@ -280,7 +222,7 @@ export default function App() {
           </div>
 
           <footer className="form-footer">
-            <span>© 2025 Smartliving Emporium Plus</span>
+            <span>© {new Date().getFullYear()} AXELERA TRADING PLUS</span>
           </footer>
         </div>
       </section>
