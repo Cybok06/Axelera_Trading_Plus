@@ -790,12 +790,14 @@ def pending_receipts():
     if not has_printer_access(current_user.id):
         return jsonify(ok=False, message='Printer access is required.'), 403
     day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
-    rows = payments_collection.find({
+    query = {
         'payment_recorded_at': {'$gte': day_start, '$lt': day_start + timedelta(days=1)},
         'recorded_by_agent_id': str(current_user.id), 'printer_feature_enabled': True,
         'printed': False,
-    }).sort('payment_recorded_at', -1).limit(30)
-    return jsonify(ok=True, receipts=[_payment_receipt(p) for p in rows])
+    }
+    count = payments_collection.count_documents(query)
+    rows = payments_collection.find(query).sort('payment_recorded_at', -1).limit(30)
+    return jsonify(ok=True, count=count, receipts=[_payment_receipt(p) for p in rows])
 
 
 @payment_bp.post('/payment-receipts/<payment_id>/<action>')

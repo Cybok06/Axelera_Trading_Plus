@@ -1,9 +1,8 @@
 {% if printer_enabled %}
 <link rel="stylesheet" href="{{ url_for('static', filename='payment_printer.css', v='20261028-3') }}">
 <section class="border rounded-3 p-3 my-3 bg-light" id="paymentPrinterPanel">
-  <div class="d-flex justify-content-between align-items-center gap-2"><strong><i class="bi bi-printer"></i> Automatic receipts</strong><button type="button" class="btn btn-sm btn-outline-primary" id="paymentPrinterConnect">Connect printer</button></div>
-  <p class="small text-muted my-2" id="paymentPrinterStatus">Connect your MP583 to print receipts after payment.</p>
-  <details><summary class="small">Today's unprinted receipts</summary><div id="pendingPrinterReceipts" class="small mt-2"></div></details>
+  <div class="d-flex justify-content-end mb-3"><button type="button" class="btn btn-sm btn-danger" id="paymentPrinterConnect" aria-pressed="false"><i class="bi bi-printer me-1" aria-hidden="true"></i><span id="paymentPrinterConnectLabel">Connect printer</span></button></div>
+  <details><summary class="small fw-semibold">Today's unprinted receipts <span id="pendingPrinterCount" class="badge rounded-pill text-bg-danger ms-1" aria-label="Unprinted receipt count">…</span></summary><div id="pendingPrinterReceipts" class="small mt-2"></div></details>
 </section>
 <div class="modal fade" id="receiptPrinterModal" tabindex="-1" aria-labelledby="receiptPrinterTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
 <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="receiptPrinterTitle">Payment receipt</h2></div><div class="modal-body">
@@ -78,5 +77,5 @@
 <div id="qrWorkspace" aria-hidden="true"></div>
 <script id="paymentPrinterConfig" type="application/json">{{ {'csrf': printer_csrf, 'pendingUrl': url_for('payment.pending_receipts'), 'actionUrl': url_for('payment.receipt_print_action', payment_id='__PAYMENT_ID__', action='__ACTION__')}|tojson }}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="{{ url_for('static', filename='js/payment_printer.js', v='20261028-3') }}" defer></script>
+<script src="{{ url_for('static', filename='js/payment_printer.js', v='20261028-4') }}" defer></script>
 {% endif %}

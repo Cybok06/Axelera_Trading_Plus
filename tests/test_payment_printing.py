@@ -329,6 +329,10 @@ def test_receipt_urls_follow_deployment_mount(printer_app):
     config = json.loads(re.search(r'<script id="paymentPrinterConfig"[^>]*>(.*?)</script>', response.text).group(1))
     assert config['pendingUrl'] == '/crm/payment/payment-receipts/pending'
     assert config['actionUrl'] == '/crm/payment/payment-receipts/__PAYMENT_ID__/__ACTION__'
+    assert 'Automatic receipts' not in response.text
+    assert 'MP583 connected. Receipts will print automatically.' not in response.text
+    assert 'id="paymentPrinterConnect"' in response.text
+    assert 'id="pendingPrinterCount"' in response.text
 
 
 def test_each_format_prints_once_with_independent_times(printer_app):
@@ -388,6 +392,13 @@ def test_todays_unprinted_receipts_use_recorded_time_boundaries(printer_app):
     response = client.get('/payment/payment-receipts/pending')
     assert response.status_code == 200
     assert {r['document_id'] for r in response.json['receipts']} == set(expected)
+    assert response.json['count'] == len(expected)
+    for index in range(31):
+        db.payments.insert_one({**sample, '_id': ObjectId(),
+                                'payment_recorded_at': start + timedelta(minutes=index), 'printed': False})
+    response = client.get('/payment/payment-receipts/pending')
+    assert response.json['count'] == len(expected) + 31
+    assert len(response.json['receipts']) == 30
 
 
 def test_legacy_printed_or_uncertain_receipts_are_not_unlocked(printer_app):

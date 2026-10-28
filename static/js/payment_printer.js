@@ -363,16 +363,23 @@ function supported(){
   if(!window.isSecureContext)throw new Error('Printer connection requires HTTPS or localhost.');
   if(!navigator.serial)throw new Error('Direct printing is unavailable in this browser. Open this page in a browser supporting Web Serial.');
 }
+function setConnectionState(connected,error=''){
+  const button=el('paymentPrinterConnect');
+  button.classList.toggle('btn-success',connected);
+  button.classList.toggle('btn-danger',!connected);
+  button.setAttribute('aria-pressed',String(connected));
+  button.title=error||(connected?'Printer connected':'Connect printer');
+  el('paymentPrinterConnectLabel').textContent=connected?'Printer connected':'Connect printer';
+}
 async function connect(chooser=true){
   supported();
-  if(port?.writable)return;
+  if(port?.writable){setConnectionState(true);return;}
   // Start the chooser directly from the Connect click: browsers require a user gesture.
   if(!port && chooser)port=await navigator.serial.requestPort();
   if(!port){const ports=await navigator.serial.getPorts();port=ports[0];}
   if(!port)throw new Error('Select a printer using Connect & print.');
   if(!port.writable)await port.open({baudRate:9600});
-  el('paymentPrinterStatus').textContent='MP583 connected. Receipts will print automatically.';
-  el('paymentPrinterConnect').textContent='Printer connected';
+  setConnectionState(true);
 }
 async function readJson(response){
   if(!(response.headers.get('content-type')||'').includes('application/json')){
@@ -560,6 +567,12 @@ async function loadPending(){
     const response=await fetch(config.pendingUrl);
     const data=await readJson(response);
     if(!response.ok)throw new Error(data.message||'Could not load receipts.');
+    const count=Number(data.count??data.receipts.length);
+    const badge=el('pendingPrinterCount');
+    badge.textContent=String(count);
+    badge.setAttribute('aria-label',`${count} unprinted receipts today`);
+    badge.classList.toggle('text-bg-danger',count>0);
+    badge.classList.toggle('text-bg-secondary',count===0);
     box.replaceChildren();
     for(const receipt of data.receipts){
       const row=document.createElement('div');row.className='d-flex justify-content-between align-items-center gap-2 border-top py-2';
@@ -568,7 +581,12 @@ async function loadPending(){
       button.addEventListener('click',()=>open(receipt));row.append(label,button);box.append(row);
     }
     if(!data.receipts.length)box.textContent='No unprinted receipts.';
-  }catch(error){box.textContent=error.message;}
+  }catch(error){
+    const badge=el('pendingPrinterCount');
+    badge.textContent='?';
+    badge.setAttribute('aria-label','Unprinted receipt count unavailable');
+    box.textContent=error.message;
+  }
 }
 el('receiptConnectAndPrint').addEventListener('click',()=>print(!port?.writable));
 el('receiptPrintDone').addEventListener('click',async()=>{
@@ -594,11 +612,10 @@ el('paymentReceiptFormat').addEventListener('change',event=>{
   message(eligible(current)?'Ready to print this receipt format.':'This receipt format has already been printed or is unavailable.');
 });
 el('paymentPrinterConnect').addEventListener('click',async()=>{
-  try{await connect(true);}catch(error){el('paymentPrinterStatus').textContent=error.name==='NotFoundError'?'Printer selection cancelled.':error.message;}
+  try{await connect(true);}catch(error){setConnectionState(false,error.name==='NotFoundError'?'Printer selection cancelled.':error.message);}
 });
 if(navigator.serial)navigator.serial.addEventListener('disconnect',()=>{
-  port=null;el('paymentPrinterStatus').textContent='Printer disconnected. Reconnect to print.';
-  el('paymentPrinterConnect').textContent='Connect printer';
+  port=null;setConnectionState(false,'Printer disconnected. Reconnect to print.');
 });
 window.PaymentPrinter={open};
 window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}});
@@ -607,9 +624,9 @@ async function init(){
   try{
     const keys=Object.keys(localStorage).filter(key=>key.startsWith(pendingAckKey));
     for(const key of keys){const ack=JSON.parse(localStorage.getItem(key));await finish(ack.id,ack.token,'printed',ack.format||'short');localStorage.removeItem(key);}
-  }catch(_){el('paymentPrinterStatus').textContent='A print confirmation is pending. Keep this browser connected and refresh to retry.';}
+  }catch(_){setConnectionState(false,'A print confirmation is pending. Refresh to retry.');}
   try{supported();const ports=await navigator.serial.getPorts();if(ports.length){port=ports[0];await connect(false);}}
-  catch(error){el('paymentPrinterStatus').textContent=error.message;}
+  catch(error){setConnectionState(false,error.message);}
   await loadPending();
 }
 init();
