@@ -32,10 +32,12 @@ def has_printer_access(user_id):
 
 def payment_print_defaults(recorded_at, agent_id):
     enabled = has_printer_access(agent_id)
+    branch = agent_branch(user_document(agent_id) or {}) if enabled else ''
     return {
         'printed': False, 'printed_at': None,
         'payment_recorded_at': recorded_at, 'print_delay_seconds': None,
         'printer_feature_enabled': enabled,
+        'printer_branch': branch,
         'print_status': 'pending' if enabled else 'not_requested',
         'receipt_prints': {name: {'status': 'pending', 'printed': False,
                                 'printed_at': None, 'print_delay_seconds': None}

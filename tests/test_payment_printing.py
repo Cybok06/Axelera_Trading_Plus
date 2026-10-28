@@ -1,6 +1,6 @@
 """Receipt integration tests run exclusively against an isolated in-memory database."""
 import importlib.util
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 import sys
@@ -40,8 +40,10 @@ def printer_app():
     with patch.dict(sys.modules, {'db': fake_db, 'login': login}):
         access = load('services.printer_access', 'services/printer_access.py')
         printing = load('services.payment_printing', 'services/payment_printing.py')
+        analysis = load('services.printer_analysis', 'services/printer_analysis.py')
         payments = load('_printer_payment_test', 'payment.py')
         access_routes = load('_printer_access_test', 'routes/printer_access.py')
+        analysis_routes = load('_printer_analysis_test', 'routes/printer_analysis.py')
         ids = {key: ObjectId() for key in ['agent', 'other', 'executive', 'manager']}
         for key, oid in ids.items():
             database.users.insert_one({'_id': oid, 'name': key.title(),
@@ -65,6 +67,7 @@ def printer_app():
         app.url_build_error_handlers.append(lambda error, endpoint, values: '/_unused/' + endpoint)
         app.register_blueprint(payments.payment_bp, url_prefix="/payment")
         app.register_blueprint(access_routes.printer_access_bp)
+        app.register_blueprint(analysis_routes.printer_analysis_bp)
         @app.get('/_signin/<key>')
         def signin(key):
             session.clear(); session['_user_id'] = str(ids[key]); session['_fresh'] = True
@@ -92,6 +95,54 @@ def save_payment(env):
 def action(client, receipt, kind, **data):
     return client.post('/payment/payment-receipts/' + receipt['document_id'] + '/' + kind,
                        json=data, headers={'X-Printer-CSRF': 'csrf'})
+
+
+def test_printer_analysis_counts_only_required_payments(printer_app):
+    _, _, database, ids, _, _, _ = printer_app
+    from services.printer_analysis import build_analysis
+    base = datetime(2026, 10, 28, 12, 0)
+    def payment(minutes_ago, **fields):
+        document = {'printer_feature_enabled': True, 'recorded_by_agent_id': str(ids['agent']),
+                    'payment_recorded_at': base - timedelta(minutes=minutes_ago),
+                    'date': '2026-10-28', 'amount': 25, 'printed': False,
+                    'print_status': 'pending', 'receipt_prints': {}}
+        document.update(fields)
+        database.payments.insert_one(document)
+    payment(20, printed=True, printed_at=base-timedelta(minutes=18), print_delay_seconds=120,
+            receipt_prints={'short': {'printed': True, 'status': 'printed'},
+                            'full': {'printed': True, 'status': 'printed'}})
+    payment(30, printed=True, printed_at=base-timedelta(minutes=10), print_delay_seconds=1200,
+            printer_branch='Kumasi',
+            receipt_prints={'short': {'printed': True, 'status': 'printed'}})
+    payment(25)
+    payment(5)
+    payment(25, print_status='uncertain')
+    payment(30, printer_feature_enabled=False)
+    payment(24 * 60 + 1)
+    result = build_analysis(base.date(), base.date(), now=base.replace(tzinfo=timezone.utc))
+    summary = result['summary']
+    assert summary == {'required': 5, 'printed_payments': 2, 'coverage_percent': 40.0,
+                       'receipts_sent': 3, 'short_sent': 2, 'full_sent': 1,
+                       'missed': 1, 'waiting': 1, 'uncertain': 1,
+                       'median_interval_seconds': 660.0, 'late_prints': 1}
+    assert result['daily'][0]['required'] == 5
+    assert result['branches'][0]['branch'] == 'Accra'
+    assert build_analysis(base.date(), base.date(), branch='Kumasi', now=base)['summary']['required'] == 1
+    assert result['interval_buckets']['1-5 min'] == 1
+    assert result['interval_buckets']['15-60 min'] == 1
+    assert build_analysis(base.date(), base.date(), agent_id=str(ids['other']), now=base)['summary']['required'] == 0
+    assert build_analysis(base.date(), base.date(), status='missed', now=base)['summary']['required'] == 1
+
+
+def test_printer_analysis_routes_are_executive_only(printer_app):
+    _, client, _, _, _, _, _ = printer_app
+    assert client.get('/executive/printer-analysis').status_code == 403
+    assert client.get('/executive/printer-analysis/data').status_code == 403
+    client.get('/_signin/executive')
+    assert client.get('/executive/printer-analysis').status_code == 200
+    assert client.get('/executive/printer-analysis/data').json['summary']['required'] == 0
+    assert client.get('/executive/printer-analysis/data?start=bad').status_code == 400
+    assert client.get('/executive/printer-analysis/data?agent=bad').status_code == 400
 
 
 def test_access_inheritance_overrides_and_revocation(printer_app):

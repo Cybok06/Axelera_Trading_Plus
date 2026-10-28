@@ -136,6 +136,7 @@ from routes.closed_cards_history import closed_cards_history_bp
 from routes.cards_tracker import cards_tracker_bp
 from routes.product_cards import product_cards_bp
 from routes.printer_access import printer_access_bp
+from routes.printer_analysis import printer_analysis_bp
 from routes.agent_closed_cards import agent_closed_cards_bp
 from routes.completed_cards import completed_cards_bp
 from routes.agent_deliveries import agent_deliveries_bp
@@ -363,6 +364,7 @@ app.register_blueprint(agent_deliveries_bp)
 app.register_blueprint(cards_tracker_bp)
 app.register_blueprint(product_cards_bp)
 app.register_blueprint(printer_access_bp)
+app.register_blueprint(printer_analysis_bp)
 
 # Inventory Orders
 app.register_blueprint(inventory_orders_bp)
