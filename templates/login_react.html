@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0d6efd">
+    <title>Login - SmartLiving Emporium Plus</title>
+    <link rel="icon" href="{{ url_for('static', filename='login/favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login/assets/index-DeebjorF.css') }}">
+  </head>
+  <body>
+    {% with flashed = get_flashed_messages(with_categories=true) %}
+      <script>
+        window.__SMARTLIVING_LOGIN__ = {
+          action: {{ url_for('login.login') | tojson }},
+          forgotPasswordUrl: {{ url_for('auth_password_reset.forgot_password') | tojson }},
+          next: {{ (next_url or '') | tojson }},
+          messages: [
+            {% for category, message in flashed %}{{ message | tojson }}{% if not loop.last %},{% endif %}{% endfor %}
+          ]
+        };
+      </script>
+    {% endwith %}
+    <div id="root"></div>
+    <noscript>
+      <form method="post" action="{{ url_for('login.login') }}">
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+    </noscript>
+    <script type="module" src="{{ url_for('static', filename='login/assets/index-lW3yB9mL.js') }}"></script>
+  </body>
+</html>

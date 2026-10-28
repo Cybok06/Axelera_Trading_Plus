@@ -1,0 +1,9 @@
+{% if payment.payment_recorded_at is defined %}
+<div class="small text-nowrap">
+  <span class="badge {{ 'bg-success' if payment.printed else 'bg-secondary' }}">Printed: {{ 'Yes' if payment.printed else 'No' }}</span>
+  <span class="text-muted">{{ payment.print_status|default('pending') }}</span>
+  <div>Recorded: {{ payment.payment_recorded_at or '—' }}</div>
+  <div>Printed at: {{ payment.printed_at or '—' }}</div>
+  <div>Interval: {% if payment.print_delay_seconds is not none and payment.print_delay_seconds is defined %}{{ '%.1f'|format(payment.print_delay_seconds) }} seconds{% else %}—{% endif %}</div>
+</div>
+{% else %}<span class="small text-muted">Not tracked (older payment)</span>{% endif %}
