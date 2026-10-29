@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <title>Sales Close - Totals</title>
+  <title>Sales Close - Totals | AXELERA TRADING PLUS</title>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <link rel="icon"
         href="{{ url_for('static', filename='login/logo.png') }}"
@@ -20,8 +20,9 @@
     }
     .stat{font-weight:700; font-size:1.4rem}
   </style>
+  {% include 'partials/agent_brand_head.html' %}
 </head>
-<body>
+<body class="axelera-agent">
 
 {% include 'side_bar.html' %}
 

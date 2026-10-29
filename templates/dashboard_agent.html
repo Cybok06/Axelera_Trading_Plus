@@ -510,9 +510,10 @@
     body.page-ready main>section{animation:dashboardSlideIn .65s cubic-bezier(.2,.8,.2,1) both}body.page-ready main>section:nth-child(2){animation-delay:.12s}
     @media(prefers-reduced-motion:reduce){body.page-ready main>section{animation:none}}
   </style>
+  {% include 'partials/agent_brand_head.html' %}
 </head>
 
-<body>
+<body class="axelera-agent">
   {% include 'side_bar.html' %}
 
   <!-- Fullscreen Loader -->

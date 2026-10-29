@@ -143,6 +143,7 @@
     }
     @media (prefers-reduced-motion: reduce){ .prod-card{ transition:none } }
   </style>
+{% if identity.role not in ['manager', 'executive', 'admin'] %}{% include 'partials/agent_brand_head.html' %}{% endif %}
 </head>
 <body>
     {% if identity.role == 'manager' %}

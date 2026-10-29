@@ -38,6 +38,7 @@
       font-size:.8rem;
     }
   </style>
+{% if role == 'agent' %}{% include 'partials/agent_brand_head.html' %}{% endif %}
 </head>
 <body>
   {% if role == 'admin' %}

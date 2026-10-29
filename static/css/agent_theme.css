@@ -1,5 +1,31 @@
 /* AXELERA TRADING PLUS theme shared by the agent workspace. */
 body.axelera-agent {
+  /* Map older page tokens to the same palette as the login and executive UI. */
+  --brand: #0866C6;
+  --accent-2: #FF7900;
+  --ink: #092B57;
+  --muted: #667085;
+  --soft: #EAF3FF;
+  --edge: #dce7f4;
+  --line: #dce7f4;
+  --border: #dce7f4;
+  --bg: #F7F9FC;
+  --navy: #092B57;
+  --gold: #FF7900;
+  --sl-navy: #092B57;
+  --sl-gold: #FF7900;
+  --sl-ink: #092B57;
+  --sl-muted: #667085;
+  --sl-border: #dce7f4;
+  --sl-soft: #EAF3FF;
+  --act-brand: #092B57;
+  --act-brand-2: #0866C6;
+  --act-ink: #092B57;
+  --act-bg: #F7F9FC;
+  --att-brand: #092B57;
+  --att-brand-2: #0866C6;
+  --att-ink: #092B57;
+  --att-bg: #F7F9FC;
   --ax-navy: #092B57;
   --ax-blue: #0866C6;
   --ax-orange: #FF7900;
@@ -16,6 +42,8 @@ body.axelera-agent {
   --bs-link-hover-color: #092B57;
   background-color: var(--ax-page);
   color: var(--ax-slate);
+  font-family: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --bs-body-font-family: "Manrope", "Segoe UI", system-ui, sans-serif;
 }
 body.axelera-agent:not(.dark-mode) {
   background-image: none;
@@ -52,6 +80,8 @@ body.axelera-agent .btn-outline-primary:hover { color: #fff; background: #0866C6
 body.axelera-agent .btn-warning {
   --bs-btn-bg: #FF7900; --bs-btn-border-color: #FF7900;
   --bs-btn-hover-bg: #e66d00; --bs-btn-hover-border-color: #e66d00;
+  --bs-btn-color: #092B57; --bs-btn-hover-color: #092B57;
+  --bs-btn-active-bg: #e66d00; --bs-btn-active-border-color: #e66d00;
   background-color: #FF7900; border-color: #FF7900; color: #092B57;
 }
 body.axelera-agent .btn-warning:hover { background-color: #e66d00; border-color: #e66d00; }
@@ -99,6 +129,73 @@ body.axelera-agent .navbar > .container-fluid { padding-left: 80px !important; }
 body.axelera-agent .ax-header-inner { padding-left: 84px; }
 body.axelera-agent .loader { color: #0866C6; }
 body.axelera-agent footer:not(.sidebar-footer) { background-color: #F7F9FC; color: #344054; }
+body.axelera-agent .sidebar-header .brand-wordmark {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+}
+body.axelera-agent .brand-wordmark img { display: block; width: 100%; height: auto; }
+body.axelera-agent .brand-wordmark span {
+  display: block;
+  margin-top: 8px;
+  color: #344054;
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+body.axelera-agent .sidebar .close-btn { flex: 0 0 28px; }
+body.axelera-agent .sidebar-search input:focus { border-color: #FF7900; }
+body.axelera-agent .sidebar a.active { box-shadow: inset 3px 0 #FF7900; }
+body.axelera-agent .sidebar-brand-caption {
+  margin: 0 0 10px;
+  text-align: center;
+  color: #a9c7ea;
+  font-size: .62rem;
+  letter-spacing: .08em;
+}
+body.axelera-agent .hero-head,
+body.axelera-agent .act-hero,
+body.axelera-agent .att-hero,
+body.axelera-agent .hero {
+  background: linear-gradient(120deg, #092B57, #0866C6);
+  color: #fff;
+  border-color: #092B57;
+}
+body.axelera-agent .hero-head .hero-title,
+body.axelera-agent .hero-head .hero-subtitle { color: #fff; }
+body.axelera-agent .card-soft,
+body.axelera-agent .pay-card,
+body.axelera-agent .panel-card,
+body.axelera-agent .act-card,
+body.axelera-agent .att-card {
+  border-color: #dce7f4;
+  box-shadow: 0 8px 24px rgba(9,43,87,.05);
+}
+body.axelera-agent .form-control,
+body.axelera-agent .form-select { border-radius: 10px; }
+body.axelera-agent .btn { font-weight: 650; }
+body.axelera-agent .table { --bs-table-hover-bg: #EAF3FF; }
+body.axelera-agent .table-responsive { overscroll-behavior-x: contain; }
+/* These pages also serve roles with a permanently visible sidebar. */
+body.axelera-agent .act-page,
+body.axelera-agent .att-main { margin-left: auto; margin-right: auto; }
+body.axelera-agent .sl-page.sl-role-agent { margin-left: 0; padding-top: 84px; }
+body.axelera-agent .page-wrap { margin-left: auto; margin-right: auto; }
+body.axelera-agent .page-wrap:not(.container) { padding-top: 84px; }
+body.axelera-agent .page-wrap > .content-wrap { padding-inline: 16px; }
+body.axelera-agent.dark-mode {
+  --bs-body-color: #e5e7eb;
+  --ax-slate: #e5e7eb;
+  --ink: #e5e7eb;
+  --sl-ink: #e5e7eb;
+  --soft: #1b2f48;
+  --sl-soft: #1b2f48;
+  --edge: #344054;
+  --sl-border: #344054;
+}
 @media (max-width: 767px) {
   body.axelera-agent .sidebar { width: 264px; left: -264px; }
   body.axelera-agent .sidebar.active { left: 0; }

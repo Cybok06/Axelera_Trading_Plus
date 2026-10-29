@@ -273,6 +273,7 @@
       .att-card-head{ flex-direction:column; align-items:stretch; }
     }
   </style>
+{% if attendance_role == 'agent' %}{% include 'partials/agent_brand_head.html' %}{% endif %}
 </head>
 <body class="att-role-{{ attendance_role }}">
   {% if attendance_role == 'agent' %}

@@ -359,41 +359,51 @@
 
   @media (prefers-reduced-motion:reduce){.sidebar.active{animation:none}}
 </style>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/agent_theme.css', v='1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/agent_theme.css', v='2') }}">
 <script>
   document.body.classList.add('axelera-agent');
+  document.title = document.title
+    .replace(/smart\s*living(?:\s+emporium)?(?:\s+plus)?/ig, 'AXELERA TRADING PLUS');
   if (!document.title.toUpperCase().includes('AXELERA TRADING PLUS')) {
     document.title += ' | AXELERA TRADING PLUS';
   }
-  const agentFavicon = "{{ url_for('static', filename='login/logo.png') }}";
-  const iconLinks = document.querySelectorAll('head link[rel~="icon"]');
-  if (iconLinks.length) iconLinks.forEach(link => { link.href = agentFavicon; });
-  else {
-    const link = document.createElement('link');
-    link.rel = 'icon';
-    link.type = 'image/png';
-    link.href = agentFavicon;
-    document.head.appendChild(link);
+  const agentFavicon = {{ url_for('static', filename='login/logo.png') | tojson }};
+  for (const rel of ['icon', 'apple-touch-icon']) {
+    const links = [...document.querySelectorAll(`head link[rel="${rel}"]`)];
+    if (!links.length) {
+      const link = document.createElement('link');
+      link.rel = rel;
+      document.head.appendChild(link);
+      links.push(link);
+    }
+    links.forEach(link => { link.href = agentFavicon; link.type = 'image/png'; });
   }
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.content = '#092B57';
+  for (const [name, content] of Object.entries({
+    'theme-color': '#092B57',
+    'apple-mobile-web-app-title': 'AXELERA TRADING PLUS'
+  })) {
+    let meta = document.querySelector(`meta[name="${name}"]`);
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = name;
+      document.head.appendChild(meta);
+    }
+    meta.content = content;
+  }
 </script>
 
-<button class="toggle-btn" id="menuToggle" onclick="toggleSidebar()" aria-label="Open sidebar">
+<button class="toggle-btn" id="menuToggle" onclick="toggleSidebar()" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false">
   <i class="bi bi-list"></i>
   <span>Menu</span>
 </button>
 
 <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
 
-<div class="sidebar" id="sidebar">
+<div class="sidebar" id="sidebar" role="navigation" aria-label="Agent navigation" inert>
   <div class="sidebar-header">
-    <div class="brand-logo-shell">
-      <img src="{{ url_for('static', filename='login/logo.png') }}"
-           alt="Axelera Trading Plus logo">
-    </div>
-    <div class="brand-text">
-      <h2>AXELERA<br>TRADING PLUS</h2>
+    <div class="brand-wordmark">
+      <img src="{{ url_for('static', filename='login/logo_name.png') }}"
+           alt="AXELERA TRADING PLUS" width="970" height="211">
       <span>Agent workspace</span>
     </div>
     <button class="close-btn" onclick="toggleSidebar()" aria-label="Close sidebar">&times;</button>
@@ -541,6 +551,7 @@
 
   </div>
   <div class="sidebar-footer">
+    <p class="sidebar-brand-caption">AXELERA TRADING PLUS</p>
     {% include 'partials/role_switcher_sidebar.html' %}
     <a class="logout-link-red" href="{{ url_for('login.logout') }}" data-label="Logout sign out">
       <i class="bi bi-box-arrow-right"></i> Logout
@@ -555,14 +566,22 @@
     const toggleBtn = document.getElementById('menuToggle');
 
     const isActive = sidebar.classList.toggle('active');
+    sidebar.inert = !isActive;
+    toggleBtn.setAttribute('aria-expanded', String(isActive));
     overlay.classList.toggle('show', isActive);
     document.body.classList.toggle('sidebar-open', isActive);
     toggleBtn.classList.toggle('hide', isActive);
 
     if(isActive){
       setTimeout(() => document.getElementById('sidebarSearch')?.focus(), 120);
+    } else {
+      toggleBtn.focus();
     }
   }
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.getElementById('sidebar').classList.contains('active')) toggleSidebar();
+  });
 
   function toggleMenu(menuId){
     const menu = document.getElementById(menuId);

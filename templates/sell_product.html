@@ -170,6 +170,7 @@ input[type="date"] {
 }
 
   </style>
+{% if not is_manager %}{% include 'partials/agent_brand_head.html' %}{% endif %}
 </head>
 <body data-is-manager="{{ '1' if is_manager else '0' }}" data-prefill-customer="{{ preselect_customer_id or '' }}">
 

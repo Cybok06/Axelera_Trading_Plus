@@ -40,6 +40,7 @@
       .leader-total-box { min-width: 0; width: 100%; }
     }
   </style>
+{% if role_base != 'manager' %}{% include 'partials/agent_brand_head.html' %}{% endif %}
 </head>
 <body>
   {% if role_base == 'manager' %}
