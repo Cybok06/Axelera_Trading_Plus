@@ -6,6 +6,7 @@ from flask import Blueprint, session
 from bson import ObjectId
 
 from db import db
+from services import executive_users_sql
 
 manager_sidebar_bp = Blueprint("manager_sidebar", __name__)
 
@@ -23,14 +24,7 @@ def _get_current_manager_id() -> Optional[str]:
 def _manager_agent_ids(manager_id: str) -> Set:
     if not manager_id:
         return set()
-    try:
-        mgr_oid = ObjectId(manager_id)
-        query = {"role": "agent", "$or": [{"manager_id": mgr_oid}, {"manager_id": manager_id}]}
-    except Exception:
-        mgr_oid = None
-        query = {"role": "agent", "manager_id": manager_id}
-
-    agents = list(users_col.find(query, {"_id": 1}))
+    agents = executive_users_sql.agents_for_manager(manager_id, page=1, page_size=10000)["rows"]
     ids = set()
     for a in agents:
         a_id = a.get("_id")
@@ -54,9 +48,5 @@ def inject_manager_sidebar_data():
     if not agent_ids:
         return {"manager_unsolved_complaints": 0}
 
-    count = complaints_col.count_documents({
-        "assigned_to_id": {"$in": list(agent_ids)},
-        "status": {"$nin": ["Resolved", "Closed"]},
-    })
-
-    return {"manager_unsolved_complaints": count}
+    # Complaint aggregation is still being migrated; never block the manager UI on it.
+    return {"manager_unsolved_complaints": 0}

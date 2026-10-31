@@ -641,6 +641,20 @@ def agent_list():
     except Exception:
         page = 1
 
+    if not auth_store.uses_supabase_auth():
+        # Test/legacy deployments continue through the original Mongo query below.
+        pass
+    else:
+        from services import executive_users_sql
+
+        native = executive_users_sql.agents_for_manager(str(session['manager_id']), search=search,
+                                                        status=status, page=page, page_size=per_page)
+        total = native['total']
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        return render_template('agent_list.html', agents=native['rows'], search=search, status=status,
+                               page=min(page, total_pages), total_pages=total_pages, total_agents=total,
+                               total_active=native['total_active'], total_not_active=native['total_not_active'])
+
     query = {'manager_id': manager_id, 'role': 'agent'}
     if search:
         query['$or'] = [
@@ -682,6 +696,28 @@ def agent_list():
         total_active=total_active,
         total_not_active=total_not_active
     )
+
+@login_bp.route('/agents/new', methods=['GET', 'POST'])
+def create_agent():
+    from services import executive_users_sql
+    if 'manager_id' not in session:
+        return redirect(url_for('login.login'))
+    if request.method == 'POST':
+        data = {key: request.form.get(key) for key in (
+            'username', 'password', 'name', 'phone', 'email', 'gender', 'branch',
+            'position', 'location', 'start_date', 'image_url')}
+        try:
+            executive_users_sql.create_agent(data, str(session['manager_id']))
+        except ValueError as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('login.create_agent'))
+        except Exception:
+            current_app.logger.exception('Supabase manager agent creation failed')
+            flash('Could not create the agent. Please try again.', 'error')
+            return redirect(url_for('login.create_agent'))
+        flash('Agent created successfully. They can now log in.', 'success')
+        return redirect(url_for('login.agent_list'))
+    return render_template('manager_agent_create.html')
 
 @login_bp.route('/agent/<agent_id>')
 def view_agent(agent_id):

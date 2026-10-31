@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, flash, redirect, url_for, session
+from flask import Blueprint, render_template, request, flash, redirect, url_for, session, current_app
 from pymongo.mongo_client import MongoClient
 from pymongo.server_api import ServerApi
 from flask_bcrypt import Bcrypt
@@ -15,6 +15,7 @@ users_col = db.users
 
 @agent_bp.route('/agents')
 def agent_list():
+    from services import executive_users_sql
     if 'manager_id' not in session:
         return redirect(url_for('login.login'))
 
@@ -31,6 +32,15 @@ def agent_list():
         page = max(1, int(request.args.get('page', 1)))
     except Exception:
         page = 1
+
+    native = executive_users_sql.agents_for_manager(str(session['manager_id']), search=search,
+                                                    status=status, page=page, page_size=per_page)
+    total = native['total']
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    return render_template('agent_list.html', agents=native['rows'], search=search, status=status,
+                           page=min(page, total_pages), total_pages=total_pages,
+                           total_active=native['total_active'], total_not_active=native['total_not_active'],
+                           total_agents=total)
 
     query = {'manager_id': manager_id, 'role': 'agent'}
     if search:
@@ -73,6 +83,29 @@ def agent_list():
         total_not_active=total_not_active,
         total_agents=total_agents
     )
+
+
+@agent_bp.route('/agents/new', methods=['GET', 'POST'])
+def create_agent():
+    from services import executive_users_sql
+    if 'manager_id' not in session:
+        return redirect(url_for('login.login'))
+    if request.method == 'POST':
+        data = {key: request.form.get(key) for key in (
+            'username', 'password', 'name', 'phone', 'email', 'gender', 'branch',
+            'position', 'location', 'start_date', 'image_url')}
+        try:
+            executive_users_sql.create_agent(data, str(session['manager_id']))
+        except ValueError as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('agent.create_agent'))
+        except Exception:
+            current_app.logger.exception('Supabase manager agent creation failed')
+            flash('Could not create the agent. Please try again.', 'error')
+            return redirect(url_for('agent.create_agent'))
+        flash('Agent created successfully. They can now log in.', 'success')
+        return redirect(url_for('agent.agent_list'))
+    return render_template('manager_agent_create.html')
 
 
 @agent_bp.route('/agent/<agent_id>')

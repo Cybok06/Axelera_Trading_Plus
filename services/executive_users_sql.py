@@ -7,10 +7,8 @@ from typing import Any
 
 import bcrypt
 
-from db import get_supabase_admin
-
-
 def _table():
+    from db import get_supabase_admin
     return get_supabase_admin().table("users")
 
 
@@ -56,6 +54,22 @@ def list_page(*, role: str = "", branch: str = "", status: str = "", search: str
     return {"rows": out, "total": total, "role_counts": counts, "branches": branches, "activity_tracking": False}
 
 
+def agents_for_manager(manager_id: str, *, search: str = "", status: str = "", page: int = 1, page_size: int = 10) -> dict[str, Any]:
+    rows = [r for r in _rows() if str(r.get("role") or "").lower() == "agent" and str(r.get("manager_id") or "") == str(manager_id)]
+    if search:
+        q = search.lower()
+        rows = [r for r in rows if q in str(r.get("name") or "").lower() or q in str(r.get("phone") or "").lower()]
+    if status == "active":
+        rows = [r for r in rows if _active(r)]
+    elif status == "not_active":
+        rows = [r for r in rows if not _active(r)]
+    total = len(rows)
+    start = max(page - 1, 0) * page_size
+    return {"rows": rows[start:start + page_size], "total": total,
+            "total_active": sum(1 for r in rows if _active(r)),
+            "total_not_active": sum(1 for r in rows if not _active(r))}
+
+
 def create_user(data: dict[str, Any]) -> dict[str, Any]:
     username = str(data.get("username") or "").strip()
     password = str(data.get("password") or "")
@@ -82,4 +96,18 @@ def create_user(data: dict[str, Any]) -> dict[str, Any]:
     }
     result = _table().insert(row).execute().data or []
     return dict(result[0] if result else row)
+
+
+def create_agent(data: dict[str, Any], manager_id: str) -> dict[str, Any]:
+    payload = dict(data)
+    payload["role"] = "agent"
+    row = create_user(payload)
+    # Manager-created agents are immediately usable by the SQL authentication path.
+    # Keep this payload limited to columns present in the base users schema.
+    update = {"manager_id": str(manager_id), "status": "Active", "employment_status": "Active"}
+    result = _table().update(update).eq("_id", str(row["_id"])).execute().data or []
+    row.update(update)
+    if result:
+        row.update(result[0])
+    return row
 

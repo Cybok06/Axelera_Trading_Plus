@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, date
 from db import db
 from routes.executive_target import compute_manager_target_progress
 from services.target_cash import CHANNELS, extend_daily_progress, extend_daily_totals
+from services import executive_users_sql
+from services import auth_store
 
 manager_dashboard_bp = Blueprint('manager_dashboard', __name__, url_prefix='/manager')
 
@@ -368,6 +370,20 @@ def manager_dashboard_view():
         return redirect(url_for('login.login'))
 
     manager_id = session['manager_id']
+    # Native Supabase dashboard shell while legacy analytics are being retired.
+    manager = auth_store.find_user(str(manager_id))
+    if manager:
+        agents = [r for r in executive_users_sql._rows()
+                  if str(r.get('role') or '').lower() == 'agent'
+                  and str(r.get('manager_id') or '') == str(manager_id)]
+        today_str = datetime.utcnow().date().isoformat()
+        attendance_data = [{"name": a.get("name") or "Agent", "image_url": a.get("image_url") or "",
+                            "payment_count": 0, "status": "Absent"} for a in agents]
+        return render_template("manager_dashboard.html", manager_name=manager.get("name") or "Manager",
+                               results=[], today_total_payment=0.0, attended_customers_count=0,
+                               total_customer_count=0, attendance_data=attendance_data, today=today_str,
+                               daily_target_totals={}, manager_targets_summary=[])
+
     manager = users_collection.find_one({"_id": ObjectId(manager_id)})
     if not manager:
         flash("Manager not found.", "error")
