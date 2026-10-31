@@ -2,6 +2,7 @@ from flask_login import UserMixin
 from db import users_collection
 from db import db
 import bson
+from services import auth_store
 from datetime import datetime
 
 class User(UserMixin):
@@ -62,6 +63,9 @@ def get_user_by_id(user_id):
             if doc and (not g._identity_archived.get(user_id) or (doc.get('is_active') is True and doc.get('account_locked') is not True)):
                 return User(doc)
             return None
+        if auth_store.uses_supabase_auth():
+            user_data = auth_store.find_user(user_id)
+            return User(user_data) if user_data else None
         user_data = users_collection.find_one({'_id': bson.ObjectId(user_id)})
         if not user_data:
             user_data = db["Exited"].find_one({
@@ -80,6 +84,9 @@ def get_user_by_id(user_id):
 # Function to specifically get an agent (based on lowercase role match)
 def get_agent_by_id(user_id):
     try:
+        if auth_store.uses_supabase_auth():
+            user_data = auth_store.find_user(user_id)
+            return User(user_data) if user_data and user_data.get('role') == 'agent' else None
         user_data = users_collection.find_one({'_id': bson.ObjectId(user_id)})
         if not user_data:
             user_data = db["Exited"].find_one({

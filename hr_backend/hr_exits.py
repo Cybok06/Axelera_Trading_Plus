@@ -22,9 +22,10 @@ from hr_backend.hr_dashboard import hr_bp, _hr_access_guard
 users_col      = db["users"]
 exited_users_col = db["Exited"]
 customers_col  = db["customers"]
-cases_col      = db.get_collection("hr_cases") if "hr_cases" in db.list_collection_names() else db.get_collection("cases")
-assets_col     = db.get_collection("assets") if "assets" in db.list_collection_names() else None
-debts_col      = db.get_collection("hr_debts") if "hr_debts" in db.list_collection_names() else None
+# Resolve explicit SQL tables without querying the database during imports.
+cases_col      = db["hr_cases"]
+assets_col     = db["assets"]
+debts_col      = db["hr_debts"]
 exits_col      = db["hr_exits"]  # main exits store
 
 

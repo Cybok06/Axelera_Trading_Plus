@@ -188,6 +188,15 @@
           {% endfor %}
         </tbody>
       </table>
+      {% if total_pages|default(1) > 1 %}
+      <nav class="d-flex justify-content-between p-3" aria-label="Payments pages">
+        <span>Page {{ page }} of {{ total_pages }}</span>
+        <div>
+          {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('payment.view_all_payments', date=selected_date, page=page-1) }}">Previous</a>{% endif %}
+          {% if page < total_pages %}<a class="btn btn-outline-secondary" href="{{ url_for('payment.view_all_payments', date=selected_date, page=page+1) }}">Next</a>{% endif %}
+        </div>
+      </nav>
+      {% endif %}
     </div>
   </div>
   <footer class="mt-5 brand-footer">

@@ -525,6 +525,17 @@
 
   // Init customer dropdown
   customerSelect.select2({
+    ajax: {
+      url: '/view/customer-options', dataType: 'json', delay: 250,
+      data: params => ({q: params.term || '', page: params.page || 1}),
+      processResults: data => {
+        for (const option of data.results || []) {
+          const index = customers.findIndex(c => String(c._id) === option.id);
+          if (index < 0) customers.push(option.customer); else customers[index] = option.customer;
+        }
+        return data;
+      }
+    },
     placeholder: "Select a customer",
     width: '100%',
     templateResult: formatCustomerOption,

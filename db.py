@@ -1,42 +1,71 @@
+"""Supabase-only clients for AXELERA TRADING PLUS.
+
+The backend uses a server-only key. Public clients must be requested explicitly.
+Importing this module creates clients but makes no database queries.
+"""
 import os
+from functools import lru_cache
+from pathlib import Path
 
-from pymongo.mongo_client import MongoClient
-from services.performance import DatabaseTimings
-from pymongo.server_api import ServerApi
-
-
-DEFAULT_URI = "mongodb+srv://cytech74:0500808021%40Yaw@cytech.caqk9vg.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0"
-DEFAULT_DB_NAME = "crm_system"
-
-
-def _mongo_uri() -> str:
-    return os.environ.get("MONGODB_URI") or os.environ.get("MONGO_URI") or DEFAULT_URI
+from dotenv import load_dotenv
+from supabase import Client, create_client
+from supabase.client import ClientOptions
+from services.sql_database import SQLDatabase
 
 
-def _mongo_db_name() -> str:
-    return os.environ.get("MONGODB_DB") or os.environ.get("MONGO_DB_NAME") or DEFAULT_DB_NAME
+load_dotenv(Path(__file__).resolve().with_name(".env"))
 
 
-client = MongoClient(
-    _mongo_uri(),
-    event_listeners=[DatabaseTimings()],
-    server_api=ServerApi("1"),
-    maxPoolSize=int(os.environ.get("MONGO_MAX_POOL_SIZE", "100")),
-    minPoolSize=int(os.environ.get("MONGO_MIN_POOL_SIZE", "0")),
-    connectTimeoutMS=int(os.environ.get("MONGO_CONNECT_TIMEOUT_MS", "10000")),
-    socketTimeoutMS=int(os.environ.get("MONGO_SOCKET_TIMEOUT_MS", "30000")),
-    serverSelectionTimeoutMS=int(os.environ.get("MONGO_SERVER_SELECTION_TIMEOUT_MS", "10000")),
-    retryWrites=True,
-)
+def _setting(name: str) -> str:
+    return os.environ.get(name, "").strip()
 
-try:
-    client.admin.command("ping")
-    print("Connected to MongoDB!")
-except Exception as e:
-    print("MongoDB connection failed:", e)
 
-from services.index_management import ManagedDatabase
-db = ManagedDatabase(client, _mongo_db_name())
+def _project_url() -> str:
+    url = _setting("SUPABASE_URL")
+    if not url:
+        raise RuntimeError("Set SUPABASE_URL to connect to Supabase.")
+    return url
 
-users_collection = db["users"]
-tasks_collection = db["tasks"]
+
+@lru_cache(maxsize=1)
+def get_supabase() -> Client:
+    """Return the shared backend client. Never expose its key to a browser."""
+    key = _setting("SUPABASE_SECRET_KEY") or _setting("SUPABASE_SERVICE_ROLE_KEY")
+    if not key:
+        raise RuntimeError("Set SUPABASE_SECRET_KEY for backend database access.")
+    if key.startswith("sb_publishable_"):
+        raise RuntimeError("Backend database access requires a server-only Supabase key.")
+    return create_client(_project_url(), key, options=ClientOptions(
+        schema="public", auto_refresh_token=False, persist_session=False,
+    ))
+
+
+# Existing SQL authentication code uses this name for the same backend client.
+get_supabase_admin = get_supabase
+
+
+@lru_cache(maxsize=1)
+def get_supabase_public() -> Client:
+    """Return a separate publishable-key client subject to table RLS policies."""
+    key = _setting("SUPABASE_PUBLISHABLE_KEY") or _setting("SUPABASE_KEY")
+    if not key:
+        raise RuntimeError("Set SUPABASE_PUBLISHABLE_KEY for public Supabase access.")
+    if key.startswith("sb_secret_"):
+        raise RuntimeError("Public database access must use a publishable Supabase key.")
+    if not key.startswith("sb_publishable_"):
+        raise RuntimeError("Public database access requires an sb_publishable_ key.")
+    return create_client(_project_url(), key, options=ClientOptions(
+        schema="public", auto_refresh_token=False, persist_session=False,
+    ))
+
+
+supabase: Client = get_supabase()
+# All exported connections and table builders below are Supabase objects.
+# Callers must use .table(), .select(), .eq(), and .execute().
+db = SQLDatabase(supabase)
+client: Client = supabase
+users_table = supabase.table("users")
+tasks_table = supabase.table("tasks")
+# Preserve import names while their callers are converted to SQL queries.
+users_collection = users_table
+tasks_collection = tasks_table

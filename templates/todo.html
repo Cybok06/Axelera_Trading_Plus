@@ -1,16 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Profile Card </title>
-</head>
-<body>
-   <div style="border: 2px solid black;">
-
-
-
-
-   </div>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Tasks | AXELERA TRADING PLUS</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+{% include 'partials/agent_brand_head.html' %}</head><body class="axelera-agent">
+{% include 'side_bar.html' %}
+<main class="container py-4" style="margin-left:min(280px,20%);width:auto">
+<h1 class="h3">My To-do List</h1>
+<form method="post" action="{{ url_for('todo.todo_list') }}" class="card card-body my-4">
+<label class="form-label">Task<input name="task" class="form-control" maxlength="500" required></label>
+<label class="form-label">Due date<input name="due_date" type="date" class="form-control" required></label>
+<label class="form-label">Priority<select name="priority" class="form-select"><option>Normal</option><option>Important</option><option>Urgent</option></select></label>
+<button class="btn btn-primary align-self-start" type="submit">Add task</button></form>
+{% for task in tasks %}<article class="card card-body mb-3">
+<h2 class="h5 {% if task.completed %}text-decoration-line-through{% endif %}">{{ task.title }}</h2>
+<p class="text-muted">Due {{ task.due_date }} ? {{ task.priority }} ? {{ 'Completed' if task.completed else 'Open' }}</p>
+<div class="d-flex gap-2">{% if not task.completed %}
+<form method="post" action="{{ url_for('todo.complete_task',task_id=task._id) }}"><button class="btn btn-outline-success">Complete</button></form>{% endif %}
+<form method="post" action="{{ url_for('todo.delete_task',task_id=task._id) }}"><button class="btn btn-outline-danger">Delete</button></form>
+</div></article>{% else %}<p>No tasks yet.</p>{% endfor %}</main></body></html>

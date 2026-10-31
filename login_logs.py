@@ -1,13 +1,9 @@
 from flask import Blueprint, render_template, request, session, redirect, url_for
-from pymongo import MongoClient
-from pymongo.server_api import ServerApi
 from datetime import datetime
-from db import db
 login_logs_bp = Blueprint('login_logs', __name__)
 
 # MongoDB connection
 
-login_logs_col = db.login_logs
 
 
 def _parse_user_agent(user_agent_str: str) -> dict:
@@ -50,42 +46,31 @@ def _parse_user_agent(user_agent_str: str) -> dict:
 
 @login_logs_bp.route('/login_logs', methods=['GET'])
 def login_logs():
-    if not any(role in session for role in ['admin_id', 'manager_id', 'agent_id']):
+    from flask import abort
+    from login import get_current_identity
+    from db import get_supabase_admin
+    from datetime import timedelta
+    identity = get_current_identity()
+    if not identity.get('is_authenticated'):
         return redirect(url_for('login.login'))
-
-    user_id = str(session.get('admin_id') or session.get('manager_id') or session.get('agent_id'))
-    username = session.get('username') or session.get('manager_name', 'Agent')
-
+    uid = identity['user_id']
     selected_date = request.args.get('date')
-    query = {'$or': [
-        {'admin_id': user_id},
-        {'manager_id': user_id},
-        {'agent_id': user_id}
-    ]}
-
+    query = get_supabase_admin().table('login_logs').select('*').eq('user_id', uid)
     if selected_date:
         try:
-            date_obj = datetime.strptime(selected_date, "%Y-%m-%d")
-            start = datetime(date_obj.year, date_obj.month, date_obj.day)
-            end = datetime(date_obj.year, date_obj.month, date_obj.day, 23, 59, 59)
-            query['timestamp'] = {"$gte": start, "$lte": end}
-        except:
-            pass
-
-    logs_raw = login_logs_col.find(query).sort("timestamp", -1)
+            start = datetime.strptime(selected_date, '%Y-%m-%d')
+        except ValueError:
+            abort(400)
+        query = query.gte('timestamp', start.isoformat()+'Z').lt('timestamp', (start+timedelta(days=1)).isoformat()+'Z')
+    page = request.args.get('page', 1, type=int)
+    if page is None or page < 1 or page > 100000:
+        abort(400)
+    rows = query.order('timestamp', desc=True).order('id').range((page-1)*100,page*100-1).execute().data
     logs = []
-
-    for log in logs_raw:
-        timestamp = log.get("timestamp")
-        user_agent_str = log.get("user_agent", "")
-        ua = _parse_user_agent(user_agent_str)
-
-        logs.append({
-            "timestamp": timestamp.strftime("%Y-%m-%d %H:%M:%S") if timestamp else "Unknown",
-            "ip": log.get("ip", "N/A"),
-            "browser": ua.get("browser", "Unknown"),
-            "platform": ua.get("platform", "Unknown"),
-            "location": {k: v for k, v in log.get("location", {}).items() if v}
-        })
-
-    return render_template('login_logs.html', logs=logs, username=username, selected_date=selected_date)
+    for row in rows:
+        details = row['details']
+        parsed = _parse_user_agent(details.get('user_agent',''))
+        logs.append(dict(timestamp=datetime.fromisoformat(row['timestamp'].replace('Z','+00:00')).strftime('%Y-%m-%d %H:%M:%S'),
+            ip=details.get('ip','N/A'), browser=parsed['browser'], platform=parsed['platform'],
+            location={k:v for k,v in (details.get('location') or details.get('ip_location') or {}).items() if v}))
+    return render_template('login_logs.html', logs=logs,username=identity.get('username',''),selected_date=selected_date)

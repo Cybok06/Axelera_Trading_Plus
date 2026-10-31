@@ -2268,208 +2268,35 @@ def _review_item_public(item: Dict[str, Any], branch_name: str) -> Dict[str, Any
 
 @hr_payroll_bp.route("/review-pending-count", methods=["GET"])
 def hr_payroll_review_pending_count():
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-    count = payrolls_col.count_documents({"status": {"$in": list(REVIEW_PENDING_STATUSES)}})
-    return jsonify(ok=True, count=count)
+    from services import payroll_management_sql
+    return payroll_management_sql.count(review=True)
 
 
 @hr_payroll_bp.route("/review-submissions", methods=["GET"])
 def hr_payroll_review_submissions():
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-
-    month = request.args.get("month") or f"{_now().year}-{str(_now().month).zfill(2)}"
-    status = request.args.get("status") or "All"
-    branch = (request.args.get("branch") or "").strip().lower()
-    search = (request.args.get("q") or "").strip().lower()
-    try:
-        month = _normalize_month(month)
-    except Exception as exc:
-        return jsonify(ok=False, message=str(exc)), 400
-
-    query = {"payroll_month": month}
-    if status != "All":
-        query["status"] = status
-    cursor = payrolls_col.find(query).sort("submitted_at", -1)
-
-    rows = []
-    for payroll in cursor:
-        card = _review_batch_card(payroll)
-        hay = " ".join([card["manager_name"], card["branch_name"], card["status"]]).lower()
-        if branch and branch not in card["branch_name"].lower():
-            continue
-        if search and search not in hay:
-            continue
-        rows.append(card)
-
-    branches = sorted({r["branch_name"] for r in rows if r.get("branch_name")})
-    summary = {
-        "managers": len(rows),
-        "agents": sum(r["total_agents"] for r in rows),
-        "gross": _money(sum(r["total_gross_pay"] for r in rows)),
-        "deductions": _money(sum(r["total_deductions"] for r in rows)),
-        "net": _money(sum(r["total_payroll"] for r in rows)),
-    }
-    return jsonify(ok=True, month=month, rows=rows, branches=branches, summary=summary)
+    from services import payroll_management_sql
+    return payroll_management_sql.submissions()
 
 
 @hr_payroll_bp.route("/review-details/<payroll_id>", methods=["GET"])
 def hr_payroll_review_details(payroll_id):
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-    oid = _oid(payroll_id)
-    payroll = payrolls_col.find_one({"_id": oid}) if oid else None
-    if not payroll:
-        return jsonify(ok=False, message="Payroll not found."), 404
-    payroll = _review_recompute_batch(payroll)
-    branch_name = payroll.get("branch_name") or ""
-    return jsonify(
-        ok=True,
-        payroll={**_review_batch_card(payroll), "items": [_review_item_public(i, branch_name) for i in payroll.get("items") or []]},
-    )
+    from services import payroll_management_sql
+    return payroll_management_sql.details(payroll_id,review=True)
 
 
 @hr_payroll_bp.route("/review-save", methods=["POST"])
 def hr_payroll_review_save():
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-    data = request.get_json(silent=True) or {}
-    oid = _oid(data.get("payroll_id"))
-    payroll = payrolls_col.find_one({"_id": oid}) if oid else None
-    if not payroll:
-        return jsonify(ok=False, message="Payroll not found."), 404
-    if payroll.get("status") not in REVIEW_PENDING_STATUSES:
-        return jsonify(ok=False, message=f"Cannot edit payroll in status '{payroll.get('status')}'."), 409
-
-    incoming = {str(i.get("agent_id")): i for i in data.get("items") or []}
-    items = []
-    now = _now()
-    for item in payroll.get("items") or []:
-        row = dict(item)
-        inc = incoming.get(str(item.get("agent_id")))
-        if inc is not None:
-            row["tips_amount"] = _money(_to_float(inc.get("tips_amount"), 0))
-            row["deduction_amount"] = _money(_to_float(inc.get("deduction_amount"), 0))
-            row["deduction_reason"] = (inc.get("deduction_reason") or "").strip()
-            row["hr_note"] = (inc.get("hr_note") or "").strip()
-            if row.get("status") in {"Pending HR Review", "Submitted"}:
-                row["status"] = "Pending HR Review"
-        items.append(_review_item_totals(row))
-
-    totals = _review_totals(items)
-    payrolls_col.update_one(
-        {"_id": oid},
-        {
-            "$set": {
-                "items": items,
-                "totals": totals,
-                "total_deductions": totals["total_deductions"],
-                "total_net_pay": totals["total_net_pay"],
-                "status": "Under Review" if payroll.get("status") in {"Submitted", "Pending HR Review"} else payroll.get("status"),
-                "updated_at": now,
-            },
-            "$push": {"activity_log": {"action": "hr_saved", "by": str(session.get("hr_id") or "hr"), "at": now}},
-        },
-    )
-    return jsonify(ok=True, message="Payroll changes saved.", totals=totals)
+    from services import payroll_management_sql
+    return payroll_management_sql.mutation('review_save')
 
 
 @hr_payroll_bp.route("/review-item-decision", methods=["POST"])
 def hr_payroll_review_item_decision():
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-    data = request.get_json(silent=True) or {}
-    oid = _oid(data.get("payroll_id"))
-    agent_id = str(data.get("agent_id") or "")
-    action = (data.get("action") or "").lower()
-    if action not in {"approve", "reject"} or not agent_id:
-        return jsonify(ok=False, message="Invalid request."), 400
-    payroll = payrolls_col.find_one({"_id": oid}) if oid else None
-    if not payroll:
-        return jsonify(ok=False, message="Payroll not found."), 404
-    if payroll.get("status") not in REVIEW_PENDING_STATUSES:
-        return jsonify(ok=False, message=f"Cannot review payroll in status '{payroll.get('status')}'."), 409
-
-    now = _now()
-    item_status = "Approved" if action == "approve" else "Rejected"
-    hr_note = (data.get("hr_note") or "").strip()
-    items = []
-    found = False
-    for item in payroll.get("items") or []:
-        row = dict(item)
-        if str(row.get("agent_id")) == agent_id:
-            found = True
-            row["status"] = item_status
-            row["hr_note"] = hr_note or row.get("hr_note") or ""
-            if item_status == "Approved":
-                row["approved_at"] = now
-        items.append(_review_item_totals(row))
-    if not found:
-        return jsonify(ok=False, message="Agent payroll item not found."), 404
-
-    statuses = {i.get("status") for i in items}
-    batch_status = "Approved" if statuses and statuses <= {"Approved"} else "Under Review"
-    if statuses and statuses <= {"Rejected"}:
-        batch_status = "Rejected"
-    totals = _review_totals(items)
-    payrolls_col.update_one(
-        {"_id": oid},
-        {"$set": {"items": items, "totals": totals, "status": batch_status, "reviewed_at": now, "updated_at": now}},
-    )
-    return jsonify(ok=True, message=f"Agent payroll {item_status.lower()}.", status=batch_status, totals=totals)
+    from services import payroll_management_sql
+    return payroll_management_sql.mutation('review_item')
 
 
 @hr_payroll_bp.route("/review-decision", methods=["POST"])
 def hr_payroll_review_decision():
-    if not _hr_review_allowed():
-        return jsonify(ok=False, message="Forbidden"), 403
-    data = request.get_json(silent=True) or {}
-    oid = _oid(data.get("payroll_id"))
-    action = (data.get("action") or "").lower()
-    comment = (data.get("comment") or "").strip()
-    if action not in {"approve_all", "reject", "send_back"}:
-        return jsonify(ok=False, message="Invalid action."), 400
-    payroll = payrolls_col.find_one({"_id": oid}) if oid else None
-    if not payroll:
-        return jsonify(ok=False, message="Payroll not found."), 404
-    if payroll.get("status") not in REVIEW_PENDING_STATUSES:
-        return jsonify(ok=False, message=f"Cannot review payroll in status '{payroll.get('status')}'."), 409
-
-    now = _now()
-    if action == "approve_all":
-        new_status = "Approved"
-        item_status = "Approved"
-    elif action == "send_back":
-        new_status = "Sent Back"
-        item_status = "Sent Back"
-    else:
-        new_status = "Rejected"
-        item_status = "Rejected"
-
-    items = []
-    for item in payroll.get("items") or []:
-        row = dict(item)
-        row["status"] = item_status
-        row["hr_note"] = comment or row.get("hr_note") or ""
-        if item_status == "Approved":
-            row["approved_at"] = now
-        items.append(_review_item_totals(row))
-
-    totals = _review_totals(items)
-    payrolls_col.update_one(
-        {"_id": oid},
-        {
-            "$set": {
-                "items": items,
-                "totals": totals,
-                "status": new_status,
-                "reviewed_by": str(session.get("hr_id") or "hr"),
-                "reviewed_at": now,
-                "hr_comment": comment,
-                "updated_at": now,
-            },
-            "$push": {"activity_log": {"action": new_status.lower().replace(" ", "_"), "by": str(session.get("hr_id") or "hr"), "at": now, "note": comment}},
-        },
-    )
-    return jsonify(ok=True, message=f"Payroll {new_status}.", status=new_status, totals=totals)
+    from services import payroll_management_sql
+    return payroll_management_sql.mutation('review_batch')

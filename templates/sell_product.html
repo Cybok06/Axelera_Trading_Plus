@@ -373,7 +373,7 @@ input[type="date"] {
       return span;
     }
 
-    $('#customer').select2({ placeholder: "Search or select a customer", width: '100%' });
+    $('#customer').select2({ placeholder: "Search or select a customer", width: '100%', ajax: {url: '/view/customer-options', dataType: 'json', delay: 250, data: p => ({q:p.term || '',page:p.page || 1})} });
     $('#product').select2({
       placeholder: "Search or select a product",
       width: '100%',

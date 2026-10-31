@@ -129,7 +129,11 @@ def test_pending_approval_permissions_and_csrf(approval_app, reviewer_role):
 
 @pytest.fixture
 def login_app(monkeypatch):
+    # Exercise legacy route behavior only against the isolated in-memory fixture.
+    from services import auth_store
+    monkeypatch.setattr(auth_store, 'uses_supabase_auth', lambda: False)
     database = mongomock.MongoClient().test
+    monkeypatch.setattr(database, 'table', lambda name: database[name], raising=False)
     fake = ModuleType('db'); fake.db = database; fake.users_collection = database.users
     monkeypatch.setitem(sys.modules, 'db', fake)
     for name in ('user_model', 'services.login_audit', 'login'):
@@ -214,3 +218,101 @@ def test_identity_document_is_reused_only_inside_request(login_app, monkeypatch)
         with app.test_request_context('/'):
             assert module._find_identity_doc(str(oid)) == module._find_identity_doc(str(oid))
     assert len(calls) == 2
+
+
+@pytest.fixture
+def sql_login_app(login_app, monkeypatch):
+    app, database, module = login_app
+    monkeypatch.setattr(module.auth_store, 'uses_supabase_auth', lambda: True)
+    doc = {
+        '_id': '687b9959802464f783c5d4b6', 'username': 'cybok',
+        'password': bcrypt.hashpw(b'fixture-secret', bcrypt.gensalt(rounds=4)).decode(),
+        'role': 'executive', 'name': 'CYBOK', 'status': 'Active',
+        'auth_version': '0', 'account_group_id': '687b9959802464f783c5d4b6',
+        'primary_user_id': '687b9959802464f783c5d4b6',
+    }
+    audit = []
+    monkeypatch.setattr(module.auth_store, 'login_candidates', lambda username: [dict(doc)] if username == doc['username'] else [])
+    monkeypatch.setattr(module.auth_store, 'find_user', lambda uid: dict(doc) if uid == doc['_id'] else None)
+    monkeypatch.setattr(module.auth_store, 'linked_profiles', lambda user: [dict(doc)])
+    monkeypatch.setattr(module.auth_store, 'record_login', lambda row: audit.append(row))
+    app.add_url_rule('/executive', 'executive_dashboard.executive_dashboard', lambda: 'executive')
+    # Fail immediately if the SQL login silently reads or writes MongoDB.
+    for collection in (module.users_col, module.exited_users_col, module.logins_col):
+        for method in ('find', 'find_one', 'insert_one'):
+            monkeypatch.setattr(collection, method, lambda *a, **kw: pytest.fail('SQL authentication touched MongoDB'))
+    return app, doc, audit, module
+
+
+def test_supabase_login_preserves_identity_audit_and_revocation(sql_login_app):
+    app, doc, audit, module = sql_login_app
+    client = app.test_client()
+    response = client.post('/login', data={'username': 'cybok', 'password': 'fixture-secret'})
+    assert response.status_code == 302 and response.location.endswith('/executive')
+    with client.session_transaction() as state:
+        assert state['executive_id'] == doc['_id']
+        assert state['role'] == 'executive' and state['auth_version'] == '0'
+    assert audit[0]['user_id'] == doc['_id']
+    assert 'password' not in audit[0]
+    assert client.get('/login').location.endswith('/executive')
+    doc['auth_version'] = 'revoked'
+    assert client.get('/executive', headers={'Accept': 'application/json'}).status_code == 401
+
+
+@pytest.mark.parametrize('username,password', [('cybok', 'wrong'), ('unknown', 'fixture-secret'), ('cybok', '')])
+def test_supabase_rejects_invalid_credentials(sql_login_app, username, password):
+    app, _, audit, _ = sql_login_app
+    client = app.test_client()
+    assert client.post('/login', data=dict(username=username, password=password)).location.endswith('/login')
+    with client.session_transaction() as state:
+        assert 'executive_id' not in state
+    assert not audit
+
+
+@pytest.mark.parametrize('flag,value', [('login_blocked', True), ('account_locked', True), ('is_active', False), ('status', 'Inactive')])
+def test_supabase_rejects_disabled_accounts(sql_login_app, flag, value):
+    app, doc, audit, _ = sql_login_app
+    doc[flag] = value
+    client = app.test_client()
+    assert client.post('/login', data={'username': 'cybok', 'password': 'fixture-secret'}).location.endswith('/login')
+    assert not audit
+    with client.session_transaction() as state:
+        assert 'user_id' not in state
+
+
+@pytest.mark.parametrize('operation', ['login_candidates', 'record_login'])
+def test_supabase_storage_errors_do_not_create_authenticated_session(sql_login_app, monkeypatch, operation):
+    app, _, audit, module = sql_login_app
+    def unavailable(*args):
+        raise ConnectionError('database unavailable')
+    monkeypatch.setattr(module.auth_store, operation, unavailable)
+    client = app.test_client()
+    assert client.post('/login', data={'username': 'cybok', 'password': 'fixture-secret'}).status_code == 503
+    with client.session_transaction() as state:
+        assert 'user_id' not in state and 'executive_id' not in state
+    assert not audit
+
+
+def test_supabase_user_reload_and_role_switch(sql_login_app):
+    app, doc, audit, module = sql_login_app
+    from user_model import get_user_by_id
+    user = get_user_by_id(doc['_id'])
+    assert user.get_id() == doc['_id'] + ':0'
+    client = app.test_client()
+    client.post('/login', data={'username': 'cybok', 'password': 'fixture-secret'})
+    response = client.post('/auth/switch-role', json={'role': 'executive'})
+    assert response.status_code == 200 and response.json['ok']
+    assert audit[-1]['switch_event'] is True
+    assert client.post('/auth/switch-role', json={'role': 'admin'}).status_code == 404
+
+
+def test_supabase_role_switch_audit_failure_clears_session(sql_login_app, monkeypatch):
+    app, _, _, module = sql_login_app
+    client = app.test_client()
+    client.post('/login', data={'username': 'cybok', 'password': 'fixture-secret'})
+    def unavailable(*args):
+        raise ConnectionError('database unavailable')
+    monkeypatch.setattr(module.auth_store, 'record_login', unavailable)
+    assert client.post('/auth/switch-role', json={'role': 'executive'}).status_code == 503
+    with client.session_transaction() as state:
+        assert 'user_id' not in state

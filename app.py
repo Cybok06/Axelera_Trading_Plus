@@ -89,8 +89,8 @@ from routes.manager_sales_history import manager_sales_history_bp
 from routes.agent_sales_history import agent_sales_history_bp
 import hr_backend.hr_attendance
 import hr_backend.hr_assets_debts
-import hr_backend.hr_files               # ✅ NEW – HR Files routes
-import hr_backend.hr_performance_cases   # ✅ NEW – Performance & Cases routes
+import hr_backend.hr_files               # âœ… NEW â€“ HR Files routes
+import hr_backend.hr_performance_cases   # âœ… NEW â€“ Performance & Cases routes
 # ---------------- Agent Blueprints ----------------
 from dashboard_agent import agent_dashboard_bp
 from agent_profile import agent_profile_bp
@@ -98,7 +98,7 @@ from customer import customer_bp
 from view import view_bp
 from sell import sell_bp
 from hr_backend.employee_rating import employee_rating_bp
-import hr_backend.hr_reminders   # ✅ NEW – Reminders routes
+import hr_backend.hr_reminders   # âœ… NEW â€“ Reminders routes
 import hr_backend.hr_exits
 from product import product_bp
 from payment import payment_bp, paystack_webhook_bp
@@ -157,7 +157,7 @@ from accounting_routes.journals import journals_bp                   # Journals
 from accounting_routes.ledger import ledger_bp                       # General Ledger
 from routes.hr_payroll import hr_payroll_bp
 
-# 👉 Accounting clients blueprint (AR "customers")
+# ðŸ‘‰ Accounting clients blueprint (AR "customers")
 # Blueprint object inside this module is named `customers_bp`, but
 # we alias it here as `acc_clients_bp` and register with name="acc_clients"
 from accounting_routes.customers import customers_bp as acc_clients_bp
@@ -210,7 +210,7 @@ from customer_support_backend.repeat_purchases_api import repeat_purchase_bp
 from hr_backend.hr_dashboard import hr_bp
 
 # These modules attach routes to hr_bp via side effects
-# ✅ NEW SPLIT: directory + add + recruitment + profile
+# âœ… NEW SPLIT: directory + add + recruitment + profile
 import hr_backend.hr_employees_directory     # listing, filters, stats, export
 import hr_backend.hr_activity_logs          # attribution and central HR oversight
 import hr_backend.hr_employee_add            # add employee POST
@@ -223,6 +223,53 @@ import hr_backend.hr_recruits                # public recruit CV uploads + HR re
 app = Flask(__name__)
 from services.performance import install as install_performance, timed_operation
 install_performance(app)
+from services.sql_database import UnmigratedDatabaseOperation
+from postgrest.exceptions import APIError as SupabaseAPIError
+from werkzeug.exceptions import HTTPException
+
+
+@app.errorhandler(HTTPException)
+def request_error(error):
+    if request.path.startswith('/api/') or request.is_json or request.method in {'POST','PUT','PATCH','DELETE'}:
+        from flask import jsonify
+        return jsonify(ok=False,error=error.description,message=error.description),error.code
+    return error
+
+
+@app.errorhandler(SupabaseAPIError)
+def supabase_query_failed(error):
+    app.logger.error('Supabase query failed: code=%s', error.code)
+    from flask import jsonify
+    return jsonify(ok=False, error='The database request could not be completed. Please retry.'), 503
+
+
+@app.before_request
+def protect_sql_mutations():
+    if request.method not in {'POST', 'PUT', 'PATCH', 'DELETE'}:
+        return None
+    if request.path == '/payments/paystack/webhook':
+        return None
+    sql_paths=('/customer/', '/view/customer', '/payment/', '/sell', '/api/inventory/',
+               '/agent/', '/todo', '/attendance/api/', '/activities/api/', '/api/activations/',
+               '/api/product-cards/', '/undelivered_items/', '/completed-cards/', '/complaints/customer_activity',
+               '/api/staff-loans', '/close_card/', '/executive/printer-access',
+               '/manager/payroll/', '/hr/payroll/review-', '/tasks', '/admin/tasks', '/executive/tasks')
+    if not request.path.startswith(sql_paths):
+        return None
+    from urllib.parse import urlparse
+    origin=request.headers.get('Origin')
+    if request.headers.get('Sec-Fetch-Site') == 'cross-site' or (origin and urlparse(origin).netloc != request.host):
+        from flask import jsonify
+        return jsonify(ok=False,error='Cross-site requests are not permitted.'),403
+
+
+@app.errorhandler(UnmigratedDatabaseOperation)
+def unavailable_database_feature(error):
+    app.logger.warning('Database query migration required: %s', error)
+    from flask import jsonify
+    return jsonify(ok=False, message='This feature is temporarily unavailable.'), 503
+
+
 app.secret_key = "MZeI7GiNW2bG1Q-1G1hy3Ax_MxLvab9DULjbFLTEuZU"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -426,7 +473,7 @@ app.register_blueprint(ledger_bp, url_prefix="/accounting")
 
 app.register_blueprint(acc_loans, url_prefix="/accounting")
 
-# Accounting Clients (AR clients) – endpoints: acc_clients.customers, acc_clients.quick_create
+# Accounting Clients (AR clients) â€“ endpoints: acc_clients.customers, acc_clients.quick_create
 app.register_blueprint(
     acc_clients_bp,
     url_prefix="/accounting",

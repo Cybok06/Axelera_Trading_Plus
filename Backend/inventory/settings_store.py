@@ -222,10 +222,11 @@ def serialize_role_doc(doc: dict[str, Any]) -> dict[str, Any]:
 
 def get_inventory_roles() -> list[dict[str, Any]]:
     # Reads must not provision roles or rewrite users. Keep the same safe defaults.
-    roles = {doc['id']: doc for doc in default_role_docs()}
-    roles.update({doc['id']: doc for doc in inventory_roles_col.find({'id': {'$in': list(MANAGED_ROLE_IDS)}})})
-    docs = sorted(roles.values(), key=lambda doc: (not doc.get('template'), doc.get('name', '')))
-    return [serialize_role_doc(doc) for doc in docs]
+    from db import get_supabase_admin
+    roles = {doc['id']:doc for doc in default_role_docs()}
+    rows = get_supabase_admin().table('inventory_roles').select('*').order('name').limit(100).execute().data
+    roles.update({doc['id']:doc for doc in rows})
+    return [serialize_role_doc(doc) for doc in roles.values()]
 
 
 def get_inventory_role_map() -> dict[str, dict[str, Any]]:
@@ -239,12 +240,10 @@ def _safe_object_id(value: str | None) -> ObjectId | None:
 
 
 def get_inventory_user_doc(user_id: str | None) -> dict[str, Any] | None:
-    if not user_id:
-        return None
-    oid = _safe_object_id(user_id)
-    if oid is not None:
-        return users_col.find_one({"_id": oid, "role": "inventory"})
-    return users_col.find_one({"_id": user_id, "role": "inventory"})
+    from services.auth_store import find_user
+    doc = find_user(str(user_id)) if user_id else None
+    if doc: doc.update(doc.get('settings') or {})
+    return doc
 
 
 def get_effective_inventory_role(user_doc: dict[str, Any] | None, role_map: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -271,10 +270,9 @@ def _format_date_only(value: Any) -> str:
 
 
 def get_last_login_text(user_id: str) -> str:
-    row = login_logs_col.find_one({"user_id": str(user_id)}, sort=[("timestamp", -1)])
-    if not row:
-        return "-"
-    return _format_dt(row.get("timestamp")) or "-"
+    from services.login_audit import get_login_logs_for_user
+    rows = get_login_logs_for_user(str(user_id),limit=1)
+    return _format_dt(rows[0]['timestamp']) if rows else '-'
 
 
 def serialize_inventory_user(user_doc: dict[str, Any], role_map: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -338,36 +336,17 @@ def serialize_location_doc(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def get_branch_manager_docs() -> list[dict[str, Any]]:
-    rows = list(
-        users_col.find(
-            {"role": "manager", "branch": {"$exists": True, "$ne": ""}},
-            {"name": 1, "username": 1, "branch": 1, "location": 1, "phone": 1, "status": 1},
-        ).sort([("branch", 1), ("name", 1)])
-    )
-    branch_map: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        branch_name = (row.get("branch") or "").strip()
-        if branch_name and branch_name not in branch_map:
-            branch_map[branch_name] = row
-    return list(branch_map.values())
+    from db import get_supabase_admin
+    return get_supabase_admin().table('users').select('_id,name,username,branch,location,phone,status').eq('role','manager').order('branch').limit(1000).execute().data
 
 
 def get_branch_locations_map() -> dict[str, list[dict[str, Any]]]:
-    rows = list(inventory_locations_col.find({}).sort([("branch", 1), ("name", 1)]))
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    for row in rows:
-        branch_name = (row.get("branch") or "").strip()
-        if not branch_name:
-            continue
-        grouped.setdefault(branch_name, []).append(serialize_location_doc(row))
-    return grouped
+    from services.inventory_sql import workspace, distribution
+    data = workspace()
+    raw = distribution(data)['locations']
+    return {branch:[dict(row,branchId=branch,stockUnits=0,capacity=0,status='active') for row in rows] for branch,rows in raw.items()}
 
 
 def get_branches_payload() -> dict[str, Any]:
-    locations_map = get_branch_locations_map()
-    managers = get_branch_manager_docs()
-    branches = [serialize_branch_doc(manager, locations_map.get((manager.get("branch") or "").strip(), [])) for manager in managers]
-    return {
-        "branches": branches,
-        "locations": locations_map,
-    }
+    from services.inventory_sql import workspace, distribution
+    return distribution(workspace())

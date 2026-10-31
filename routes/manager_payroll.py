@@ -206,215 +206,41 @@ def _serialize_payroll(payroll: Dict[str, Any] | None, month: str) -> Dict[str, 
 
 @manager_payroll_bp.route("", methods=["GET"])
 def payroll_home():
-    manager = _require_manager()
-    if not manager:
-        return redirect(url_for("login.login"))
-    return render_template(
-        "manager_payroll.html",
-        manager_name=manager.get("name", "Manager"),
-        manager_id=str(manager["_id"]),
-        today_iso=_now().date().isoformat(),
-    )
+    from services import payroll_management_sql
+    return payroll_management_sql.home()
 
 
 @manager_payroll_bp.route("/month/<month>", methods=["GET"])
 def payroll_month_payload(month):
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-    try:
-        month = _normalize_month(month)
-    except Exception as exc:
-        return jsonify(ok=False, message=str(exc)), 400
-
-    payroll = payrolls_col.find_one({"manager_id": str(manager["_id"]), "payroll_month": month})
-    previous_by_agent = {str(i.get("agent_id")): i for i in (payroll or {}).get("items", [])}
-    rows = []
-    for agent in _agents_under_manager(manager["_id"]):
-        row = _legacy_to_item(agent, previous_by_agent.get(str(agent["_id"])))
-        rows.append(row)
-
-    status = (payroll or {}).get("status") or "Draft"
-    editable = not payroll or status in EDITABLE_STATUSES
-    return jsonify(
-        ok=True,
-        month=month,
-        month_label=_month_label(month),
-        payroll=_serialize_payroll(payroll, month),
-        editable=editable,
-        rows=rows,
-    )
+    from services import payroll_management_sql
+    return payroll_management_sql.monthly(month)
 
 
 @manager_payroll_bp.route("/save", methods=["POST"])
 def payroll_save():
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-    data = request.get_json(silent=True) or {}
-    try:
-        month = _normalize_month(data.get("month") or "")
-    except Exception as exc:
-        return jsonify(ok=False, message=str(exc)), 400
-
-    payroll = payrolls_col.find_one({"manager_id": str(manager["_id"]), "payroll_month": month})
-    if payroll and payroll.get("status") not in EDITABLE_STATUSES:
-        return jsonify(ok=False, message="Payroll is locked because it has been submitted to HR."), 409
-
-    allowed_agents = {str(a["_id"]): a for a in _agents_under_manager(manager["_id"])}
-    previous_by_agent = {str(i.get("agent_id")): i for i in (payroll or {}).get("items", [])}
-    items = []
-    for raw in data.get("items") or []:
-        agent_id = str(raw.get("agent_id") or "")
-        agent = allowed_agents.get(agent_id)
-        if not agent:
-            continue
-        previous = previous_by_agent.get(agent_id, {})
-        item = _item_with_totals(
-            {
-                "agent_id": agent_id,
-                "agent_name": agent.get("name") or raw.get("agent_name") or "Agent",
-                "branch_name": agent.get("branch") or raw.get("branch_name") or "",
-                "base_salary": raw.get("base_salary"),
-                "commission": raw.get("commission"),
-                "bonus": raw.get("bonus"),
-                "allowance": raw.get("allowance"),
-                "other_pay": raw.get("other_pay"),
-                # HR-owned values remain intact if a rejected/sent-back batch
-                # becomes manager-editable again.
-                "tips_amount": previous.get("tips_amount", 0),
-                "deduction_amount": previous.get("deduction_amount", 0),
-                "deduction_reason": previous.get("deduction_reason", ""),
-                "manager_note": raw.get("manager_note"),
-                "hr_note": previous.get("hr_note", ""),
-                "status": previous.get("status") if previous.get("status") in {"Approved", "Rejected"} else "Draft",
-                "approved_at": previous.get("approved_at"),
-            }
-        )
-        items.append(item)
-
-    now = _now()
-    update = _batch_fields(manager, month, items, (payroll or {}).get("status", "Draft"))
-    update.update({"items": items, "updated_at": now})
-
-    if payroll:
-        payrolls_col.update_one(
-            {"_id": payroll["_id"]},
-            {
-                "$set": update,
-                "$push": {"activity_log": {"action": "manager_saved", "by": str(manager["_id"]), "at": now}},
-            },
-        )
-        payroll_id = str(payroll["_id"])
-        status = payroll.get("status", "Draft")
-    else:
-        doc = dict(update)
-        doc.update(
-            {
-                "status": "Draft",
-                "submitted_at": None,
-                "reviewed_by": None,
-                "reviewed_at": None,
-                "created_at": now,
-                "activity_log": [{"action": "created", "by": str(manager["_id"]), "at": now}],
-            }
-        )
-        res = payrolls_col.insert_one(doc)
-        payroll_id = str(res.inserted_id)
-        status = "Draft"
-
-    return jsonify(ok=True, message="Draft saved.", payroll_id=payroll_id, status=status, totals=_totals(items))
+    from services import payroll_management_sql
+    return payroll_management_sql.mutation('save')
 
 
 @manager_payroll_bp.route("/submit", methods=["POST"])
 def payroll_submit():
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-    data = request.get_json(silent=True) or {}
-    try:
-        month = _normalize_month(data.get("month") or "")
-    except Exception as exc:
-        return jsonify(ok=False, message=str(exc)), 400
-
-    payroll = payrolls_col.find_one({"manager_id": str(manager["_id"]), "payroll_month": month})
-    if not payroll:
-        return jsonify(ok=False, message="Save this payroll as draft before submitting."), 404
-    if payroll.get("status") not in EDITABLE_STATUSES:
-        return jsonify(ok=False, message="Payroll is already submitted or processed."), 409
-
-    items = [_item_with_totals(i) for i in payroll.get("items") or []]
-    if not items:
-        return jsonify(ok=False, message="No agents found on this payroll."), 400
-    if all(_money(i.get("gross_pay")) <= 0 for i in items):
-        return jsonify(ok=False, message="Enter at least one payroll amount before submitting."), 400
-
-    for item in items:
-        item["status"] = "Pending HR Review"
-
-    now = _now()
-    update = _batch_fields(manager, month, items, "Pending HR Review")
-    update.update({"items": items, "submitted_at": now, "updated_at": now})
-    payrolls_col.update_one(
-        {"_id": payroll["_id"]},
-        {
-            "$set": update,
-            "$push": {"activity_log": {"action": "submitted", "by": str(manager["_id"]), "at": now}},
-        },
-    )
-    return jsonify(ok=True, message="Payroll submitted to HR.", status="Pending HR Review")
+    from services import payroll_management_sql
+    return payroll_management_sql.mutation('submit')
 
 
 @manager_payroll_bp.route("/history", methods=["GET"])
 def payroll_history():
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-
-    rows = []
-    cursor = payrolls_col.find(
-        {"manager_id": str(manager["_id"])},
-        {"payroll_month": 1, "status": 1, "totals": 1, "total_net_pay": 1, "updated_at": 1, "submitted_at": 1},
-    ).sort("payroll_month", -1).limit(48)
-    for payroll in cursor:
-        totals = payroll.get("totals") or {}
-        rows.append(
-            {
-                "id": str(payroll["_id"]),
-                "month": payroll.get("payroll_month") or "",
-                "month_label": _month_label(payroll.get("payroll_month") or ""),
-                "status": payroll.get("status") or "Draft",
-                "updated_at": _iso(payroll.get("updated_at")),
-                "submitted_at": _iso(payroll.get("submitted_at")),
-                "total_gross_pay": _money(totals.get("total_gross_pay") or totals.get("final_total")),
-                "total_net_pay": _money(totals.get("total_net_pay") or payroll.get("total_net_pay")),
-                "total_agents": int(totals.get("agent_count") or payroll.get("total_agents") or 0),
-            }
-        )
-    return jsonify(ok=True, rows=rows)
+    from services import payroll_management_sql
+    return payroll_management_sql.history()
 
 
 @manager_payroll_bp.route("/attention-count", methods=["GET"])
 def payroll_attention_count():
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-    count = payrolls_col.count_documents(
-        {"manager_id": str(manager["_id"]), "status": {"$in": ["Draft", "Rejected", "Sent Back"]}}
-    )
-    return jsonify(ok=True, count=count)
+    from services import payroll_management_sql
+    return payroll_management_sql.count()
 
 
 @manager_payroll_bp.route("/details/<payroll_id>", methods=["GET"])
 def payroll_details(payroll_id):
-    manager = _require_manager()
-    if not manager:
-        return jsonify(ok=False, message="Not authorized."), 401
-    oid = _oid(payroll_id)
-    if not oid:
-        return jsonify(ok=False, message="Invalid payroll id."), 400
-    payroll = payrolls_col.find_one({"_id": oid, "manager_id": str(manager["_id"])})
-    if not payroll:
-        return jsonify(ok=False, message="Payroll not found."), 404
-    items = [_item_with_totals(i) for i in payroll.get("items") or []]
-    return jsonify(ok=True, payroll={**_serialize_payroll(payroll, payroll.get("payroll_month") or ""), "items": items})
+    from services import payroll_management_sql
+    return payroll_management_sql.details(payroll_id)

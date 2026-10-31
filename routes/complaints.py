@@ -1008,6 +1008,10 @@ def complaints_history():
 # ===== Customer Activity Timeline (payments + packages + complaints + manual) =====
 @complaints_bp.get("/customer_activity")
 def customer_activity():
+    from login import get_current_identity
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_reports_sql
+        return agent_reports_sql.timeline()
     """
     Return a merged activity timeline for a customer:
       - Payments (payments_col)
@@ -1226,6 +1230,10 @@ def customer_activity():
 @complaints_bp.post("/customer_activity/manual")
 @audit_action("customer.activity_logged", "Logged Customer Activity", entity_type="customer")
 def customer_activity_manual():
+    from login import get_current_identity
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_reports_sql
+        return agent_reports_sql.timeline_add()
     """
     Create a manual activity for a customer.
     Accepts:

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify, g, has_request_context
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify, g, has_request_context, current_app
 from flask_bcrypt import Bcrypt
 from flask_login import login_user, logout_user, current_user
 from bson.objectid import ObjectId
@@ -10,15 +10,15 @@ from urllib.parse import urlparse
 import requests
 import bcrypt as bcrypt_lib
 from db import db
-from services.login_audit import ensure_login_log_indexes, ensure_user_indexes
+from services import auth_store
 
 login_bp = Blueprint('login', __name__)
 bcrypt = Bcrypt()
 
-# MongoDB collections
-users_col   = db.users
-exited_users_col = db["Exited"]
-logins_col  = db.login_logs  # Login logs
+# Supabase table builders; login persistence is handled by auth_store.
+users_col = db.table("users")
+exited_users_col = db.table("Exited")
+logins_col = db.table("login_logs")
 ROLE_CONFIG = {
     "admin": {"endpoint": "login.admin_dashboard", "session_key": "admin_id", "name_key": "username"},
     "manager": {"endpoint": "manager_dashboard.manager_dashboard_view", "session_key": "manager_id", "name_key": "manager_name"},
@@ -30,7 +30,7 @@ ROLE_CONFIG = {
     "accounting": {"endpoint": "acc_dashboard.accounting_dashboard", "session_key": "accounting_id", "name_key": "accounting_name"},
 }
 ROLE_SESSION_KEYS = [cfg["session_key"] for cfg in ROLE_CONFIG.values()] + ["operations_management_id"]
-complaints_col = db.complaints  # ✅ Complaints collection for dashboard/badges
+complaints_col = db.table("complaints")
 
 # ---------------------------
 # Utilities
@@ -116,6 +116,8 @@ def _account_group_id_for_doc(user_doc: dict | None) -> str:
 def _linked_role_docs(user_doc: dict | None) -> list[dict]:
     if not user_doc:
         return []
+    if auth_store.uses_supabase_auth():
+        return auth_store.linked_profiles(user_doc)
     group_id = _account_group_id_for_doc(user_doc)
     username = (user_doc.get("username") or "").strip()
     docs = list(users_col.find({"account_group_id": group_id}).sort([("date_registered", 1), ("created_at", 1)])) if group_id else []
@@ -136,11 +138,15 @@ def _find_identity_doc(user_id: str) -> dict | None:
     cache = getattr(g, '_identity_documents', {}) if has_request_context() else {}
     if user_id in cache:
         return cache[user_id]
-    query = {"_id": ObjectId(user_id)} if ObjectId.is_valid(user_id) else {"_id": user_id}
-    doc = users_col.find_one(query)
-    archived = not bool(doc)
-    if archived:
-        doc = exited_users_col.find_one(query)
+    if auth_store.uses_supabase_auth():
+        doc = auth_store.find_user(user_id)
+        archived = bool(doc and doc.get("employment_status") == "Exited")
+    else:
+        query = {"_id": ObjectId(user_id)} if ObjectId.is_valid(user_id) else {"_id": user_id}
+        doc = users_col.find_one(query)
+        archived = not bool(doc)
+        if archived:
+            doc = exited_users_col.find_one(query)
     if has_request_context():
         cache[user_id] = doc
         g._identity_documents = cache
@@ -293,8 +299,10 @@ def role_required(*roles):
 @login_bp.record_once
 def on_load(state):
     bcrypt.init_app(state.app)
-    ensure_login_log_indexes()
-    ensure_user_indexes()
+    if not auth_store.uses_supabase_auth():
+        from services.login_audit import ensure_login_log_indexes, ensure_user_indexes
+        ensure_login_log_indexes()
+        ensure_user_indexes()
 
 @login_bp.route('/')
 def home():
@@ -313,6 +321,10 @@ def _set_role_session(role: str, user_data: dict) -> tuple[str, str]:
     """
     if login_blocked(user_data):
         raise ValueError('Login is blocked for this account.')
+    if (user_data.get('is_active') is False or user_data.get('account_locked') is True
+            or str(user_data.get('status') or '').strip().lower() in
+            {'not active', 'disabled', 'inactive'}):
+        raise ValueError('Login is disabled for this account.')
     session['auth_version'] = str(user_data.get('auth_version', '0'))
     user_id_str = str(user_data['_id'])
     username = user_data.get('username') or user_data.get('name', '')
@@ -342,6 +354,31 @@ def _set_role_session(role: str, user_data: dict) -> tuple[str, str]:
 # ---------------------------
 # Login
 # ---------------------------
+def _login_candidates(username):
+    if auth_store.uses_supabase_auth():
+        return auth_store.login_candidates(username)
+    user_candidates = list(users_col.find({"username": username}).sort([("date_registered", 1), ("created_at", 1)]))
+    # Archived employees remain outside the live users collection. Only
+    # HR-enabled records are eligible for authentication. Include these even
+    # when the username also has another live role profile.
+    archived_candidates = list(exited_users_col.find({
+        "username": username,
+        "is_active": True,
+        "account_locked": {"$ne": True},
+    }).sort([("date_registered", 1), ("created_at", 1)]))
+    seen_candidate_ids = {str(row.get("_id")) for row in user_candidates}
+    user_candidates.extend(
+        row for row in archived_candidates if str(row.get("_id")) not in seen_candidate_ids
+    )
+    return user_candidates
+
+
+def _record_login(document):
+    if auth_store.uses_supabase_auth():
+        return auth_store.record_login(document)
+    return logins_col.insert_one(document)
+
+
 @login_bp.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -369,19 +406,12 @@ def login():
                 geo_lng_f = None
                 geo_available = False
 
-        user_candidates = list(users_col.find({"username": username}).sort([("date_registered", 1), ("created_at", 1)]))
-        # Archived employees remain outside the live users collection. Only
-        # HR-enabled records are eligible for authentication. Include these even
-        # when the username also has another live role profile.
-        archived_candidates = list(exited_users_col.find({
-            "username": username,
-            "is_active": True,
-            "account_locked": {"$ne": True},
-        }).sort([("date_registered", 1), ("created_at", 1)]))
-        seen_candidate_ids = {str(row.get("_id")) for row in user_candidates}
-        user_candidates.extend(
-            row for row in archived_candidates if str(row.get("_id")) not in seen_candidate_ids
-        )
+        try:
+            user_candidates = _login_candidates(username)
+        except Exception as error:
+            current_app.logger.error("Authentication lookup failed (%s)", type(error).__name__)
+            flash("Sign-in is temporarily unavailable. Please try again.", "error")
+            return render_template('login_react.html', next_url=''), 503
 
         if user_candidates:
             user_data = None
@@ -396,7 +426,8 @@ def login():
                     except Exception:
                         ok = False
                 else:
-                    ok = (password == (cand_hash or ""))
+                    ok = (not auth_store.uses_supabase_auth() and bool(cand_hash)
+                          and password == cand_hash)
                 if ok:
                     user_data = candidate
                     stored_hash = cand_hash
@@ -429,11 +460,14 @@ def login():
             if stored_hash and not str(stored_hash).startswith("$2"):
                 try:
                     new_hash = bcrypt_lib.hashpw(password.encode("utf-8"), bcrypt_lib.gensalt(rounds=12)).decode("utf-8")
-                    source_col = exited_users_col if user_data.get("employment_status") == "Exited" else users_col
-                    source_col.update_many(
-                        {"_id": user_data.get("_id")},
-                        {"$set": {"password": new_hash, "updated_at": datetime.utcnow()}},
-                    )
+                    if auth_store.uses_supabase_auth():
+                        auth_store.update_password(user_data['_id'], new_hash)
+                    else:
+                        source_col = exited_users_col if user_data.get("employment_status") == "Exited" else users_col
+                        source_col.update_many(
+                            {"_id": user_data.get("_id")},
+                            {"$set": {"password": new_hash, "updated_at": datetime.utcnow()}},
+                        )
                     stored_hash = new_hash
                 except Exception:
                     pass
@@ -460,27 +494,35 @@ def login():
                 device = _parse_device(user_agent)
                 user_id = str(active_doc['_id'])
 
-                logins_col.insert_one({
-                    session_key: user_id,
-                    "user_id": user_id,
-                    "username": active_doc.get('username'),
-                    "role": role,
-                    "ip": ip,
-                    "user_agent": user_agent,
-                    "device": device,
-                    "geo": {
-                        "lat": geo_lat_f,
-                        "lng": geo_lng_f,
-                        "accuracy_m": geo_accuracy_f,
-                        "source": "browser",
-                        "browser_ts": geo_ts,
-                    },
-                    "location_available": bool(geo_available and geo_lat_f is not None and geo_lng_f is not None),
-                    "location_reason": geo_reason or None,
-                    "ip_location": location_data,
-                    "ip_enrichment": {"state": "pending", "attempts": 0, "next_attempt": datetime.utcnow()},
-                    "timestamp": datetime.utcnow()
-                })
+                try:
+                    _record_login({
+                        session_key: user_id,
+                        "user_id": user_id,
+                        "username": active_doc.get('username'),
+                        "role": role,
+                        "ip": ip,
+                        "user_agent": user_agent,
+                        "device": device,
+                        "geo": {
+                            "lat": geo_lat_f,
+                            "lng": geo_lng_f,
+                            "accuracy_m": geo_accuracy_f,
+                            "source": "browser",
+                            "browser_ts": geo_ts,
+                        },
+                        "location_available": bool(geo_available and geo_lat_f is not None and geo_lng_f is not None),
+                        "location_reason": geo_reason or None,
+                        "ip_location": location_data,
+                        "ip_enrichment": {"state": "pending", "attempts": 0, "next_attempt": datetime.utcnow()},
+                        "timestamp": datetime.utcnow()
+                    })
+                except Exception as error:
+                    session.clear()
+                    logout_user()
+                    current_app.logger.error("Login audit failed (%s)", type(error).__name__)
+                    flash("Sign-in is temporarily unavailable. Please try again.", "error")
+                    return render_template('login_react.html', next_url=''), 503
+
 
                 # Redirect
                 next_url = _safe_next_url(request.args.get("next") or request.form.get("next") or session.pop("next", None))
@@ -747,7 +789,7 @@ def switch_role():
         return jsonify(ok=False, message="Role is required."), 400
 
     active_id = str(ident.get("user_id") or "")
-    active_doc = users_col.find_one({"_id": ObjectId(active_id)}) if ObjectId.is_valid(active_id) else users_col.find_one({"_id": active_id})
+    active_doc = _find_identity_doc(active_id)
     if not active_doc:
         return jsonify(ok=False, message="Active profile not found."), 404
 
@@ -764,17 +806,24 @@ def switch_role():
     except ValueError:
         return jsonify(ok=False, message="Unsupported role."), 400
 
-    logins_col.insert_one({
-        "user_id": str(target_doc.get("_id") or ""),
-        "username": target_doc.get("username") or "",
-        "role": target_role,
-        "ip": request.headers.get('X-Forwarded-For', '').split(',')[0].strip() or request.remote_addr,
-        "user_agent": request.headers.get('User-Agent'),
-        "device": _parse_device(request.headers.get('User-Agent')),
-        "timestamp": datetime.utcnow(),
-        "switch_event": True,
-        "switch_from_role": ident.get("role") or "",
-    })
+    try:
+        _record_login({
+            "user_id": str(target_doc.get("_id") or ""),
+            "username": target_doc.get("username") or "",
+            "role": target_role,
+            "ip": request.headers.get('X-Forwarded-For', '').split(',')[0].strip() or request.remote_addr,
+            "user_agent": request.headers.get('User-Agent'),
+            "device": _parse_device(request.headers.get('User-Agent')),
+            "timestamp": datetime.utcnow(),
+            "switch_event": True,
+            "switch_from_role": ident.get("role") or "",
+        })
+    except Exception as error:
+        session.clear()
+        logout_user()
+        current_app.logger.error("Role-switch audit failed (%s)", type(error).__name__)
+        return jsonify(ok=False, message="Sign-in is temporarily unavailable. Please try again."), 503
+
 
     redirect_url = url_for(endpoint)
     if request.is_json:

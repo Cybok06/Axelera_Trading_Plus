@@ -196,6 +196,9 @@ def _base_today_doc(ident: Dict[str, Any], user_doc: Dict[str, Any]) -> Dict[str
 @attendance_bp.route("/log-time", methods=["GET"])
 @role_required(*ROLES)
 def attendance_page():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.attendance_page()
     ident = get_current_identity()
     role = str(ident.get("role") or "").strip().lower()
     if role not in ALLOWED_ROLES:
@@ -219,6 +222,9 @@ def attendance_page():
 @attendance_bp.route("/attendance/api/today", methods=["GET"])
 @role_required(*ROLES)
 def attendance_today():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.attendance_today()
     ident = get_current_identity()
     doc = attendance_col.find_one(
         {"user_id": str(ident.get("user_id") or ""), "attendance_date": _today_str()}
@@ -229,6 +235,9 @@ def attendance_today():
 @attendance_bp.route("/attendance/api/history", methods=["GET"])
 @role_required(*ROLES)
 def attendance_history():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.attendance_history()
     ident = get_current_identity()
     try:
         limit = max(1, min(31, int(request.args.get("limit", "10"))))
@@ -255,6 +264,9 @@ def attendance_history():
 @attendance_bp.route("/attendance/api/action", methods=["POST"])
 @role_required(*ROLES)
 def attendance_action():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.attendance_action()
     ident = get_current_identity()
     role = str(ident.get("role") or "").strip().lower()
     if role not in ALLOWED_ROLES:
@@ -305,6 +317,9 @@ def attendance_action():
 @attendance_bp.get("/attendance/api/summary")
 @role_required(*ROLES)
 def personal_summary():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.personal_summary()
     ident=get_current_identity();user=_fetch_user_doc(str(ident["user_id"]))
     if not user:return jsonify(ok=False,message="Employee not found."),404
     try:
@@ -316,6 +331,9 @@ def personal_summary():
 @attendance_bp.post("/attendance/api/leave")
 @role_required(*ROLES)
 def request_personal_leave():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.leave_request()
     from hr_backend.hr_attendance import create_leave_request
     return create_leave_request(self_service=True)
 
@@ -336,6 +354,9 @@ def work_time_page():
 @attendance_bp.route("/attendance/api/settings",methods=["GET","POST"])
 @role_required(*ROLES)
 def work_time_settings():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.settings()
     ident=get_current_identity()
     if request.method=="GET":return jsonify(ok=True,settings=settings(db))
     if ident["role"] not in {"admin","executive"}:return jsonify(ok=False,message="Only Admin and Executive can configure work hours."),403

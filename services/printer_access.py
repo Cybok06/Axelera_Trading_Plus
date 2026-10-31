@@ -1,13 +1,11 @@
 """Printer access is opt-in, with individual overrides over branch grants."""
 from datetime import datetime
-from bson import ObjectId
-from db import db
+from db import get_supabase_admin
 
 
 def user_document(user_id):
-    if not ObjectId.is_valid(str(user_id)):
-        return None
-    return db.users.find_one({'_id': ObjectId(str(user_id))})
+    from services.auth_store import find_user
+    return find_user(str(user_id))
 
 
 def agent_branch(agent):
@@ -19,15 +17,8 @@ def agent_branch(agent):
 
 
 def has_printer_access(user_id):
-    agent = user_document(user_id)
-    if not agent or agent.get('role') != 'agent':
-        return False
-    override = db.printer_access.find_one({'_id': 'agent:' + str(user_id)})
-    if override and isinstance(override.get('enabled'), bool):
-        return override['enabled']
-    branch = agent_branch(agent)
-    grant = db.printer_access.find_one({'_id': 'branch:' + branch}) if branch else None
-    return bool(grant and grant.get('enabled') is True)
+    from services.sql_receipts import enabled
+    return enabled(str(user_id))
 
 
 def payment_print_defaults(recorded_at, agent_id):
@@ -46,11 +37,10 @@ def payment_print_defaults(recorded_at, agent_id):
 
 
 def set_access(scope, target, enabled, actor):
-    now = datetime.utcnow()
-    db.printer_access.update_one(
-        {'_id': scope + ':' + target},
-        {'$set': {'scope': scope, 'target': target, 'enabled': enabled,
-                  'updated_at': now, 'updated_by': actor},
-         '$push': {'history': {'enabled': enabled, 'at': now, 'by': actor}}},
-        upsert=True,
-    )
+    from flask import abort
+    from login import get_current_identity
+    identity = get_current_identity()
+    if not identity.get('is_authenticated') or identity.get('role') != 'executive' or str(actor) != identity.get('user_id'):
+        abort(403)
+    from services.agent_sql import rpc
+    return rpc('set_printer_access',dict(p_actor=str(actor),p_scope=scope,p_target=target,p_enabled=enabled))

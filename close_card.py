@@ -661,5 +661,11 @@ def closed_cards_metrics_alias():
 
 @close_card_bp.route("/api/closed-cards/summary", methods=["GET"])
 def closed_cards_summary():
-    from routes.closed_cards_history import closed_cards_history_metrics
-    return closed_cards_history_metrics()
+    from login import get_current_identity
+    from services.executive_dashboard_sql import closed_cards
+    if get_current_identity().get('role') not in {'executive', 'admin'}:
+        return jsonify(ok=False, message='Forbidden'), 403
+    try:
+        return jsonify(closed_cards(request.args.get('start'), request.args.get('end')))
+    except ValueError:
+        return jsonify(ok=False, message='Enter a valid start and end date.'), 400

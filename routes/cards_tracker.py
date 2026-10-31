@@ -1382,139 +1382,22 @@ def manager_cards_tracker_adjust():
 # -------------------------
 
 
+@cards_tracker_bp.get("/cards/agent/my")
 @cards_tracker_bp.route("/agent/cards-tracker", methods=["GET"])
 def agent_cards_tracker():
-    if not _require_role("agent"):
-        return "Unauthorized", 403
-
-    return render_template("agent/cards_tracker.html")
+    from services.agent_reports_sql import identity
+    identity()
+    return render_template('agent/cards_tracker.html')
 
 
 @cards_tracker_bp.route("/agent/cards-tracker/data", methods=["GET"])
 def agent_cards_tracker_data():
-    if not _require_role("agent"):
-        return jsonify(ok=False, error="Unauthorized"), 403
-
-    _, agent_id = _actor_from_session()
-    if not agent_id:
-        return jsonify(ok=False, error="Agent not found"), 404
-
-    stock_rows = list(agent_stock_col.find({"agent_id": agent_id}))
-    balances = list(balances_col.find({"owner_type": "agent", "owner_id": agent_id})) if not stock_rows else []
-
-    # Sold counts by name (all products)
-    sold_by_name = sold_counts_by_name(
-        customers_col,
-        instant_sales_col,
-        agent_id=agent_id,
-        manager_id=None,
-        product_name=None,
-        start_dt=None,
-        end_dt=None,
-        group_by_agent=False,
-    ).get("total", {})
-
-    sold_name_map = {}
-    for _, entry in sold_by_name.items():
-        key = normalize_product_name(entry.get("name") or "")
-        if not key:
-            continue
-        sold_name_map[key] = int(sold_name_map.get(key, 0) or 0) + int(entry.get("count", 0) or 0)
-
-    # Manual sales (legacy by product_id)
-    manual_rows = list(manual_sales_col.aggregate([
-        {"$match": {"agent_id": agent_id}},
-        {"$group": {"_id": "$product_id", "total": {"$sum": "$qty_used"}}},
-    ]))
-    manual_map = {str(r.get("_id")): int(r.get("total", 0) or 0) for r in manual_rows}
-
-    rows = []
-    if stock_rows:
-        for row in stock_rows:
-            key = normalize_product_name(row.get("product_key") or "")
-            name = row.get("product_name") or "Card"
-            sold = int(sold_name_map.get(key, 0) or 0)
-            given = int(row.get("received_qty", 0) or 0)
-            left = int(row.get("available_qty", max(given - sold, 0)) or 0)
-            progress_pct = round((sold / given * 100) if given else 0, 2)
-            rows.append({
-                "product_id": "",
-                "product_name": name,
-                "given": given,
-                "sold": sold,
-                "left": left,
-                "progress_pct": min(200, max(0, progress_pct)),
-            })
-    else:
-        product_ids = [b.get("product_id") for b in balances if b.get("product_id")]
-        product_docs = list(products_col.find({"_id": {"$in": product_ids}}, {"name": 1})) if product_ids else []
-        product_map = {str(p.get("_id")): p for p in product_docs}
-        for bal in balances:
-            pid = bal.get("product_id")
-            pid_str = str(pid)
-            product = product_map.get(pid_str, {})
-            name = product.get("name") or "Card"
-            name_key = normalize_product_name(name)
-            sold = int(sold_name_map.get(name_key, 0) or 0)
-            sold += int(manual_map.get(pid_str, 0) or 0)
-
-            given = int(bal.get("given_in_total", 0) or 0)
-            left = max(given - sold, 0)
-            progress_pct = round((sold / given * 100) if given else 0, 2)
-
-            rows.append({
-                "product_id": pid_str,
-                "product_name": name,
-                "given": given,
-                "sold": sold,
-                "left": left,
-                "progress_pct": min(200, max(0, progress_pct)),
-            })
-
-    return jsonify(ok=True, products=rows)
+    from services.agent_cards_sql import tracker_data
+    return tracker_data()
 
 
 @cards_tracker_bp.route("/agent/cards-tracker/consume", methods=["POST"])
 def agent_cards_tracker_consume():
     # Optional manual consume endpoint (fallback)
-    if not _require_role("agent"):
-        return jsonify(ok=False, error="Unauthorized"), 403
-
-    _, agent_id = _actor_from_session()
-    if not agent_id:
-        return jsonify(ok=False, error="Agent not found"), 404
-
-    data = request.json or request.form
-    product_id = (data.get("product_id") or "").strip()
-    qty_raw = data.get("qty_used") or 1
-    note = (data.get("note") or "").strip()
-
-    try:
-        qty = int(qty_raw)
-    except Exception:
-        return jsonify(ok=False, error="Invalid quantity"), 400
-    if qty <= 0:
-        return jsonify(ok=False, error="Quantity must be positive"), 400
-
-    pid = _safe_oid(product_id)
-    if not pid:
-        return jsonify(ok=False, error="Invalid product"), 400
-
-    agent_doc = _agent_doc(agent_id) or {}
-    manager_id = str(agent_doc.get("manager_id") or "")
-
-    now = _now_utc()
-
-    manual_sales_col.insert_one({
-        "event_id": _transfer_id(),
-        "product_id": pid,
-        "agent_id": agent_id,
-        "manager_id": manager_id,
-        "customer_id": (data.get("customer_id") or "").strip(),
-        "qty_used": qty,
-        "source": "manual",
-        "note": note,
-        "created_at": now,
-    })
-
-    return jsonify(ok=True)
+    from services.agent_cards_sql import mutation
+    return mutation('consume')

@@ -447,6 +447,9 @@ def _resolve_match_and_pipeline(ident: Dict[str, Any], args, include_date: bool,
 
 @completed_cards_bp.route("/completed-cards", methods=["GET"])
 def completed_cards_page():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        return agent_completed_sql.page()
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
         return redirect(url_for("login.login", next=request.path))
@@ -538,6 +541,10 @@ def completed_cards_page():
 
 @completed_cards_bp.route("/completed-cards/<customer_id>/<int:product_index>/mark-delivered", methods=["POST"])
 def completed_card_mark_delivered(customer_id: str, product_index: int):
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        from services.agent_auxiliary_sql import confirm_delivery
+        return confirm_delivery(customer_id,product_index)
     """Confirm delivery after the card reaches Packaging and stock is settled."""
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
@@ -557,6 +564,9 @@ def completed_card_mark_delivered(customer_id: str, product_index: int):
 
 @completed_cards_bp.route("/completed-cards/analytics", methods=["GET"])
 def completed_cards_analytics():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        return agent_completed_sql.page(analytics=True)
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
         return redirect(url_for("login.login", next=request.path))
@@ -682,6 +692,9 @@ def completed_cards_options_managers():
 
 @completed_cards_bp.route("/completed-cards/options/branches", methods=["GET"])
 def completed_cards_options_branches():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        return {'ok':True,'branches':[]}
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
         return redirect(url_for("login.login", next=request.path))
@@ -705,6 +718,9 @@ def completed_cards_options_branches():
 
 @completed_cards_bp.route("/completed-cards/options/agents", methods=["GET"])
 def completed_cards_options_agents():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        return {'ok':True,'agents':[]}
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
         return redirect(url_for("login.login", next=request.path))
@@ -740,6 +756,9 @@ def completed_cards_options_agents():
 
 @completed_cards_bp.route("/completed-cards/export.csv", methods=["GET"])
 def completed_cards_export_csv():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_completed_sql
+        return agent_completed_sql.export()
     ident = get_current_identity()
     if not ident.get("is_authenticated"):
         return redirect(url_for("login.login", next=request.path))

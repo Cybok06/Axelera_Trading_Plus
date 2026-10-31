@@ -2630,16 +2630,9 @@ def _build_inventory_export_pdf(
 @inventory_api_bp.route("/dashboard")
 @role_required("inventory")
 def dashboard():
-    identity = get_current_identity()
-    user_doc = get_inventory_user_doc(identity.get("user_id"))
-    try:
-        return jsonify({"ok": True, **_build_inventory_dashboard_payload(identity, user_doc)})
-    except (NetworkTimeout, ServerSelectionTimeoutError):
-        return jsonify({
-            "ok": False,
-            "error": "The database took too long to return dashboard data. Please retry.",
-            "code": "database_timeout",
-        }), 503
+    from services import inventory_sql
+    data = inventory_sql.workspace()
+    return jsonify(ok=True,metrics=data['stats'],products=[inventory_sql.product_document(row) for row in data['products']],packages=data['packages'])
 
 
 @inventory_api_bp.route("/branch-requests", methods=["GET"])
@@ -2715,20 +2708,8 @@ def session_info():
 @inventory_api_bp.route("/products", methods=["GET"])
 @role_required("inventory")
 def inventory_products():
-    distribution = get_inventory_distribution_payload()
-    if request.args.get('paginated') == '1':
-        from .products_store import inventory_product_page
-        return jsonify(ok=True, **inventory_product_page(request.args),
-                       branches=[branch.get('name') for branch in distribution.get('branches') or [] if branch.get('name')],
-                       locations=distribution.get('locations') or {})
-    return jsonify(
-        {
-            "ok": True,
-            "products": list_inventory_products(),
-            "branches": [branch.get("name") or "" for branch in distribution.get("branches") or [] if branch.get("name")],
-            "locations": distribution.get("locations") or {},
-        }
-    )
+    from services import inventory_sql
+    return jsonify(inventory_sql.products_payload())
 
 
 @inventory_api_bp.route("/products/export.pdf", methods=["GET"])
@@ -2775,92 +2756,40 @@ def inventory_products_export():
 @inventory_api_bp.route("/products", methods=["POST"])
 @role_required("inventory")
 def create_product():
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-
-    name = (payload.get("name") or "").strip()
-    category = (payload.get("category") or "").strip()
-    image_url = (payload.get("imageUrl") or "").strip()
-    stock_assignments = payload.get("stockAssignments") or []
-    quantity = int(payload.get("quantity") or 0)
-    cost_price = float(payload.get("costPrice") or 0)
-    selling_price = float(payload.get("sellingPrice") or 0)
-
-    if not name or not category:
-        return jsonify({"ok": False, "error": "Product name and category are required."}), 400
-    if not image_url:
-        return jsonify({"ok": False, "error": "Product image is required."}), 400
-    if not isinstance(stock_assignments, list) or not stock_assignments:
-        return jsonify({"ok": False, "error": "Select at least one stock location."}), 400
-    if quantity < 0:
-        return jsonify({"ok": False, "error": "Quantity cannot be less than 0."}), 400
-    if cost_price <= 0 or selling_price <= 0:
-        return jsonify({"ok": False, "error": "Cost and selling prices must be greater than 0."}), 400
-
-    try:
-        product = create_inventory_product(payload, get_current_identity())
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
-    return jsonify({"ok": True, "product": product}), 201
+    from services import inventory_sql
+    result = inventory_sql.catalog_mutation()
+    data = inventory_sql.workspace(result['id'])
+    return jsonify(ok=True, product=inventory_sql.product_document(data['products'][0])), 201
 
 
 @inventory_api_bp.route("/products/<product_id>", methods=["PATCH"])
 @role_required("inventory")
 def update_product(product_id: str):
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-
-    try:
-        product = update_inventory_product(product_id, payload, get_current_identity())
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
-
-    return jsonify({"ok": True, "product": product})
+    from services import inventory_sql
+    result = inventory_sql.catalog_mutation(product_id)
+    data = inventory_sql.workspace(product_id)
+    return jsonify(ok=True, product=inventory_sql.product_document(data['products'][0]))
 
 
 @inventory_api_bp.route("/products/<product_id>", methods=["DELETE"])
 @role_required("inventory")
 def delete_product(product_id: str):
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-    confirm_name = str(payload.get("confirmName") or "")
-
-    try:
-        delete_inventory_product(product_id, confirm_name, get_current_identity())
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
-
-    return jsonify({"ok": True})
+    from services import inventory_sql
+    return jsonify(inventory_sql.catalog_mutation(product_id, delete=True))
 
 
 @inventory_api_bp.route("/stock-update/bootstrap", methods=["GET"])
 @role_required("inventory")
 def stock_update_bootstrap():
-    branch = (request.args.get("branch") or "").strip()
-    location_id = (request.args.get("locationId") or "").strip()
-    products = get_inventory_products_for_location(branch, location_id) if location_id else []
-    return jsonify(
-        {
-            "ok": True,
-            "branches": get_inventory_distribution_payload().get("branches") or [],
-            "locations": get_inventory_distribution_payload().get("locations") or {},
-            "products": products,
-        }
-    )
+    from services import inventory_sql
+    return jsonify(inventory_sql.stock_bootstrap())
 
 
 @inventory_api_bp.route("/stock-update-sessions", methods=["POST"])
 @role_required("inventory")
 def create_stock_update():
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-
-    try:
-        session_data = create_stock_update_session(payload, get_current_identity())
-    except ValueError as exc:
-        return jsonify({"ok": False, "error": str(exc)}), 400
-
-    return jsonify({"ok": True, "session": session_data}), 201
+    from services import inventory_sql
+    return jsonify(inventory_sql.stock_update())
 
 
 @inventory_api_bp.route("/stock-taking/bootstrap", methods=["GET"])
@@ -3057,10 +2986,10 @@ def stock_taking_approve(session_id: str):
 @inventory_api_bp.route("/products/<product_id>", methods=["GET"])
 @role_required("inventory")
 def inventory_product_detail(product_id: str):
-    product = get_inventory_product_detail(product_id)
-    if not product:
-        return jsonify({"ok": False, "error": "Product not found."}), 404
-    return jsonify({"ok": True, "product": product})
+    from services import inventory_sql
+    data = inventory_sql.workspace(product_id)
+    if not data['products']: return jsonify(ok=False,error='Product not found'),404
+    return jsonify(ok=True,product=inventory_sql.product_document(data['products'][0]))
 
 
 @inventory_api_bp.route("/products/<product_id>/export.pdf", methods=["GET"])
@@ -3088,29 +3017,18 @@ def inventory_product_detail_export(product_id: str):
 @inventory_api_bp.route("/submitted-cards/bootstrap", methods=["GET"])
 @role_required("inventory")
 def submitted_cards_bootstrap():
-    identity = get_current_identity()
-    user_doc = get_inventory_user_doc(identity.get("user_id"))
-    payload = _submitted_cards_payload(identity, user_doc)
-
-    return jsonify(
-        {
-            "ok": True,
-            "cards": payload["cards"],
-            "counts": payload["counts"],
-            "branches": payload["branches"],
-            "agents": payload["agents"],
-            "pagination": payload["pagination"],
-        }
-    )
+    from services import inventory_sql
+    data = inventory_sql.workspace()
+    return jsonify(ok=True,cards=data['packages'],total=len(data['packages']))
 
 
 @inventory_api_bp.route("/submitted-cards/counts", methods=["GET"])
 @role_required("inventory")
 def submitted_cards_counts():
-    identity = get_current_identity()
-    user_doc = get_inventory_user_doc(identity.get("user_id"))
-    scope = _submitted_card_scope(identity, user_doc)
-    return jsonify({"ok": True, "counts": _submitted_card_counts(scope)})
+    from services import inventory_sql
+    data = inventory_sql.workspace()
+    counts = {status:sum(p['status']==status for p in data['packages']) for status in ('pending','packaging','delivering','delivered')}
+    return jsonify(ok=True,counts=counts)
 
 
 @inventory_api_bp.route("/submitted-cards/export.pdf", methods=["GET"])
@@ -3283,39 +3201,8 @@ def packaging_stock_metrics():
 @inventory_api_bp.route("/submitted-cards/<card_id>/status", methods=["POST"])
 @role_required("inventory")
 def submitted_cards_update_status(card_id: str):
-    identity = get_current_identity()
-    user_doc = get_inventory_user_doc(identity.get("user_id"))
-    scope = _submitted_card_scope(identity, user_doc)
-
-    card_oid = _oid(card_id)
-    if not card_oid:
-        return jsonify({"ok": False, "error": "Invalid submitted card ID."}), 400
-
-    card_doc = packages_collection.find_one({**scope, "_id": card_oid})
-    if not card_doc:
-        return jsonify({"ok": False, "error": "Submitted card not found."}), 404
-
-    payload = request.get_json(silent=True)
-    payload = payload if isinstance(payload, dict) else {}
-    requested_status = str(payload.get("status") or "").strip().lower()
-
-    current_status = str(card_doc.get("status") or "pending").strip().lower() or "pending"
-    if current_status not in SUBMITTED_CARD_STATUS_FLOW:
-        current_status = "pending"
-
-    if not requested_status:
-        current_index = SUBMITTED_CARD_STATUS_FLOW.index(current_status)
-        requested_status = SUBMITTED_CARD_STATUS_FLOW[min(current_index + 1, len(SUBMITTED_CARD_STATUS_FLOW) - 1)]
-
-    if requested_status not in SUBMITTED_CARD_STATUS_FLOW:
-        return jsonify({"ok": False, "error": "Unsupported submitted card status."}), 400
-    try:
-        report = transition_packaging_stock(card_id, requested_status, _stock_identity(identity))
-    except StockDeductionError as exc:
-        return jsonify({"ok": False, "error": str(exc), "code": exc.code}), exc.status
-    refreshed = packages_collection.find_one({"_id": card_oid}) or card_doc
-    _attach_branch_metadata([refreshed])
-    return jsonify({"ok": True, "card": _serialize_submitted_card(refreshed), "deduction": report, "counts": _submitted_card_counts(scope)})
+    from services import inventory_sql
+    return jsonify(inventory_sql.package_transition(card_id))
 
 
 @inventory_api_bp.route("/submitted-cards/bulk-status", methods=["POST"])

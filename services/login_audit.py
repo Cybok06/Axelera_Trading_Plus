@@ -3,72 +3,33 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, Dict, List
 
-from db import db
 
-login_logs_col = db["login_logs"]
-users_col = db["users"]
 
 
 def ensure_login_log_indexes() -> None:
-    try:
-        login_logs_col.create_index([("user_id", 1), ("timestamp", -1)])
-        login_logs_col.create_index([("username", 1), ("timestamp", -1)])
-        login_logs_col.create_index([("role", 1), ("timestamp", -1)])
-        login_logs_col.create_index([("ip", 1), ("timestamp", -1)])
-    except Exception:
-        pass
+    return None
 
 
 def ensure_user_indexes() -> None:
-    try:
-        users_col.create_index([("username", 1)], unique=True)
-        users_col.create_index([("role", 1)])
-        users_col.create_index([("branch", 1)])
-        users_col.create_index([("status", 1)])
-    except Exception:
-        pass
+    return None
 
 
 def get_login_logs_for_user(user_id: str, limit: int = 20) -> List[Dict[str, Any]]:
-    if not user_id:
-        return []
-    rows = list(
-        login_logs_col.find({"user_id": str(user_id)})
-        .sort("timestamp", -1)
-        .limit(limit)
-    )
-    for r in rows:
-        try:
-            r["_id"] = str(r.get("_id"))
-        except Exception:
-            r["_id"] = ""
-    return rows
+    from db import get_supabase_admin
+    rows = get_supabase_admin().table('login_logs').select('*').eq('user_id',str(user_id)).order('timestamp',desc=True).limit(min(max(1,limit),300)).execute().data
+    result = []
+    for row in rows:
+        result.append({**row['details'], **{key: row[key] for key in ('user_id','username','role')},
+                       '_id': row['id'], 'timestamp': datetime.fromisoformat(row['timestamp'].replace('Z','+00:00')).replace(tzinfo=None)})
+    return result
 
 
 def get_login_stats_for_user(user_id: str, days: int = 30) -> Dict[str, Any]:
-    if not user_id:
-        return {
-            "last_login": None,
-            "total_logins": 0,
-            "unique_ips": 0,
-            "unique_devices": 0,
-        }
-
-    now = datetime.utcnow()
-    since = now - timedelta(days=days)
-    base_q = {"user_id": str(user_id)}
-
-    last = login_logs_col.find_one(base_q, sort=[("timestamp", -1)])
-    total_logins = login_logs_col.count_documents({**base_q, "timestamp": {"$gte": since}})
-    unique_ips = len(login_logs_col.distinct("ip", {**base_q, "timestamp": {"$gte": since}}))
-    unique_devices = len(login_logs_col.distinct("device.raw", {**base_q, "timestamp": {"$gte": since}}))
-
-    return {
-        "last_login": last.get("timestamp") if last else None,
-        "total_logins": int(total_logins or 0),
-        "unique_ips": int(unique_ips or 0),
-        "unique_devices": int(unique_devices or 0),
-    }
+    from db import get_supabase_admin
+    data = get_supabase_admin().rpc('login_statistics',{'p_user':str(user_id),'p_days':days}).execute().data
+    if data.get('last_login'):
+        data['last_login'] = datetime.fromisoformat(data['last_login'].replace('Z','+00:00')).replace(tzinfo=None)
+    return data
 
 
 def annotate_login_logs(logs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

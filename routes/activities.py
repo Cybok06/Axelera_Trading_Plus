@@ -139,6 +139,9 @@ def _serialize_app_activity(doc: Dict[str, Any]) -> Dict[str, Any]:
 @activities_bp.route("/activities", methods=["GET"])
 @role_required("agent", "manager", "inventory", "hr", "admin", "executive")
 def activities_page():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.activities_page()
     ident = get_current_identity()
     role = str(ident.get("role") or "").strip().lower()
     if role not in ALLOWED_ROLES:
@@ -165,6 +168,9 @@ def activities_page():
 @activities_bp.route("/activities/api/list", methods=["GET"])
 @role_required("agent", "manager", "inventory", "hr", "admin", "executive")
 def activities_list():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.activities_list()
     ident = get_current_identity()
     user_id = str(ident.get("user_id") or "")
     activity_date = _parse_date(request.args.get("date") or "")
@@ -288,6 +294,9 @@ def activities_employee_app_list(employee_id: str):
 @activities_bp.route("/activities/api/add", methods=["POST"])
 @role_required("agent", "manager", "inventory", "hr", "admin", "executive")
 def activities_add():
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.activities_add()
     ident = get_current_identity()
     role = str(ident.get("role") or "").strip().lower()
     user_id = str(ident.get("user_id") or "")
@@ -338,6 +347,9 @@ def activities_add():
 @activities_bp.route("/activities/api/delete/<activity_id>", methods=["POST"])
 @role_required("agent", "manager", "inventory", "hr", "admin", "executive")
 def activities_delete(activity_id: str):
+    if get_current_identity().get('role') == 'agent':
+        from services import agent_personal_sql
+        return agent_personal_sql.activities_delete(activity_id)
     ident = get_current_identity()
     oid = _safe_oid(activity_id)
     if oid is None:

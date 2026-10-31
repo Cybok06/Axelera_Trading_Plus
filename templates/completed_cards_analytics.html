@@ -172,7 +172,7 @@
         <div class="col-6 col-md-3">
           <div class="summary-card p-3">
             <h6>Total Profit</h6>
-            <div class="value">{{ totals.total_profit or 0 }}</div>
+            <div class="value">{% if totals.profit_available is defined and not totals.profit_available %}Unavailable{% else %}{{ totals.total_profit or 0 }}{% endif %}</div>
           </div>
         </div>
       </div>

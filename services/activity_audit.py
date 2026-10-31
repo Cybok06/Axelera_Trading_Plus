@@ -109,12 +109,19 @@ def log_activity(
     }
 
     try:
-        res = activity_logs_col.insert_one(doc)
+        from db import get_supabase_admin
+        from services.auth_store import _json_value
+        record = _json_value(doc)
+        result = get_supabase_admin().table('activity_logs').insert({
+            'user_id': record['user_id'], 'timestamp': record['timestamp'],
+            'action': record['action'],
+            'details': {key: value for key, value in record.items()
+                        if key not in {'user_id', 'timestamp', 'action'}},
+        }).execute()
         g.activity_logged = True
-        return str(res.inserted_id)
+        return str(result.data[0]['id'])
     except Exception:
-        # Keep the existing synchronous/durable write path and its driver retry
-        # semantics, but never hide failure from operators.
+        # Do not hide an unsuccessful durable audit write from operators.
         import logging
         logging.getLogger(__name__).error('activity_audit_write_failed')
         return None

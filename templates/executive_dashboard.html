@@ -301,6 +301,11 @@
 
   <div class="page-wrap">
   <div class="container-fluid mt-3 dashboard-main" style="max-width: 1400px;">
+    {% if not data.business_records %}
+    <div class="alert alert-info" role="status">
+      No business records have been imported into this workspace yet. Dashboard figures reflect the records currently in Supabase.
+    </div>
+    {% endif %}
     <div class="page-header">
       <div class="page-header-title">Executive Overview</div>
       <div class="page-header-sub">
