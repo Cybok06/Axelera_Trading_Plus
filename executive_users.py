@@ -18,6 +18,7 @@ from flask import (
     render_template,
     request,
     session,
+    current_app,
     url_for,
 )
 
@@ -26,6 +27,7 @@ from config_constants import DEFAULT_PROFILE_IMAGE_URL
 from services.login_audit import ensure_login_log_indexes, ensure_user_indexes
 from services.activity_audit import log_activity
 from login import get_current_identity, get_available_role_profiles, _normalize_role
+from services import executive_users_sql
 
 exec_users_bp = Blueprint("executive_users", __name__)
 
@@ -599,6 +601,29 @@ def executive_users_list():
     page_size = min(max(int(request.args.get("per_page") or 12), 6), 48)
     range_days = _range_days_from_key(range_key)
 
+    # The users page is Supabase-native during the MongoDB transition.
+    data = executive_users_sql.list_page(role=role, branch=branch, status=status,
+                                         search=search, page=page, page_size=page_size)
+    role_counts = data["role_counts"]
+    total_users = len([r for r in executive_users_sql._rows() if executive_users_sql._primary(r)])
+    branches = data["branches"]
+    if _is_ajax_request():
+        query_params = {k: v for k, v in {"role": role, "branch": branch, "status": status,
+                                           "search": search, "range": range_key,
+                                           "per_page": page_size}.items() if v}
+        return render_template("executive_users/partials/users_list_inner.html", rows=data["rows"],
+                               pagination={"page": page, "per_page": page_size, "total": data["total"]},
+                               filters={"role": role, "branch": branch, "status": status,
+                                        "search": search, "range": range_key},
+                               query_string=urlencode(query_params), role_counts=role_counts,
+                               total_users=total_users, branches=branches,
+                               roles=ASSIGNABLE_ROLES, statuses=["Active", "Not Active"],
+                               activity_tracking=False, can_manage=_exec_users_write_guard(),
+                               next_url=request.full_path.rstrip("?"))
+    return render_template("executive/users_list.html", role_counts=role_counts, total_users=total_users,
+                           branches=branches, roles=ASSIGNABLE_ROLES,
+                           statuses=["Active", "Not Active"], can_manage=_exec_users_write_guard())
+
     role_counts = {r: 0 for r in ["admin", "manager", "agent", "executive", "inventory", "customer_support", "hr", "accounting", "unknown"]}
     total_users = users_col.count_documents(_primary_user_query())
     try:
@@ -683,6 +708,11 @@ def executive_users_data():
     search = (request.args.get("search") or "").strip()
     page = max(int(request.args.get("page") or 1), 1)
     page_size = min(max(int(request.args.get("page_size") or 20), 5), 100)
+
+    data = executive_users_sql.list_page(role=role, branch=branch, status=status,
+                                         search=search, page=page, page_size=page_size)
+    return jsonify({"ok": True, "rows": data["rows"],
+                    "pagination": {"page": page, "page_size": page_size, "total": data["total"]}})
 
     filters: List[Dict[str, Any]] = []
     if role:
@@ -1171,6 +1201,30 @@ def executive_user_create():
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
         role = _normalize_role(request.form.get("role"))
+
+        if not username:
+            flash("Username is required.", "error")
+            return redirect(url_for("executive_users.executive_user_create"))
+        if not password:
+            flash("Password is required.", "error")
+            return redirect(url_for("executive_users.executive_user_create"))
+        if role not in allowed_roles:
+            flash("Invalid role selected.", "error")
+            return redirect(url_for("executive_users.executive_user_create"))
+
+        try:
+            executive_users_sql.create_user({key: request.form.get(key) for key in (
+                "username", "password", "role", "name", "phone", "email", "gender",
+                "branch", "position", "location", "start_date", "status", "image_url")})
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("executive_users.executive_user_create"))
+        except Exception:
+            current_app.logger.exception("Supabase executive user creation failed")
+            flash("Could not create the user. Please try again.", "error")
+            return redirect(url_for("executive_users.executive_user_create"))
+        flash("User created successfully.", "success")
+        return redirect(url_for("executive_users.executive_users_list"))
 
         if not username:
             flash("Username is required.", "error")
